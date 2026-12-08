@@ -1,2 +1,149 @@
-# nutriledger
-Self-hosted, headless, MCP-native nutrition tracking backend (Rust)
+# NutriLedger
+
+NutriLedger is a self-hosted nutrition ledger that AI assistants use through MCP. There is no app to open. You tell
+Claude, ChatGPT or any other MCP client what you ate. The assistant looks the food up, works out the portion and logs it.
+Later it can answer questions such as "how much protein did I average this week?"
+
+Your data stays in one SQLite file on your own server. The same data is also available through a plain REST API.
+
+## What it does
+
+- **Food library.** Custom foods hold full nutrition, brands, barcodes, servings (mass, volume or count) and density.
+  Each food records its provenance: sources, confidence (`verified`, `calculated`, `estimated`) and assumptions.
+- **Unknown is not zero.** A nutrient with no value is unknown. It is never treated as 0. When some entries lack a
+  nutrient, its totals are marked as lower bounds and show how many entries have a value (for example, `3/5`).
+- **Diary snapshots.** Each diary entry keeps a frozen copy of its nutrients. Editing or deleting a food later does not
+  change history.
+- **Recipes and saved meals.** Recipes support cooked yield, servings and partial ingredients (for example, 80 % of the
+  frying oil is absorbed). Their nutrition is calculated deterministically.
+- **Goals with history.** Goals can be set for calories, macros, any micronutrient and body weight. A new goal applies
+  from its date and does not rewrite past days.
+- **Analytics.** Summaries cover a day, a week, a month or any custom range. They include remaining amounts, adherence,
+  rolling trends, the top sources of each nutrient and body-weight change.
+- **External food databases (optional).** NutriLedger can search Open Food Facts, USDA FoodData Central and the Canadian
+  Nutrient File. Imported foods keep their licence and citation. Text from these databases is treated as untrusted data.
+- **Extensible nutrients.** The built-in registry covers energy, macros, fats, sugars, fibre, minerals and vitamins.
+  You can define more, such as amino acids. Each value can hold an absolute amount, a %DV, or both. The DV reference it
+  used (US FDA or Health Canada) is saved with it.
+- **Import and export.** Data can be exported and imported as a full JSON document or as diary and body-metric CSV
+  files. Every import shows a preview and needs confirmation before it is applied.
+- **Safety.** Tokens have scopes and can be revoked. OAuth 2.1 uses PKCE and dynamic client registration. Destructive
+  operations need confirmation. Writes accept idempotency keys, and every change is recorded in the audit log.
+
+## Quick start (Docker Compose with HTTPS)
+
+You need a server with Docker and a DNS name that points to it.
+
+```sh
+git clone https://github.com/ashwnn/nutriledger && cd nutriledger
+cp .env.example .env        # set NUTRILEDGER_DOMAIN, NUTRILEDGER_OWNER_PASSWORD, NUTRILEDGER_TIMEZONE
+docker compose up -d
+```
+
+Caddy obtains a TLS certificate. The MCP endpoint is then available at `https://<your-domain>/mcp`.
+
+### Connect an assistant
+
+- **Clients that support OAuth** (Claude, ChatGPT connectors, MCP Inspector): add `https://<your-domain>/mcp` as a remote
+  MCP server. The client registers itself and opens a consent page. Choose the scopes to grant and enter the owner
+  password.
+- **Clients that use a static bearer token:** create a personal token and paste it into the client.
+
+  ```sh
+  docker compose exec nutriledger nutriledger token create --name "Claude Desktop" --scopes "read write"
+  ```
+
+  Configure the client to send `Authorization: Bearer nlp_…`.
+
+To revoke access, run `nutriledger token revoke <id>` or call `DELETE /api/v1/admin/clients/{id}` for an OAuth client.
+
+## Running without Docker
+
+```sh
+cargo build --release
+NUTRILEDGER_OWNER_PASSWORD='a long passphrase' ./target/release/nutriledger serve
+./target/release/nutriledger token create --name cli --scopes admin
+```
+
+By default the server listens on `127.0.0.1:8080`. Put it behind a TLS reverse proxy before exposing it.
+
+## Configuration
+
+Every setting can be given as an environment variable or as a matching `--flag` (run `nutriledger --help`).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `NUTRILEDGER_DATABASE` | `data/nutriledger.db` | SQLite file |
+| `NUTRILEDGER_BIND` | `127.0.0.1:8080` | Listen address |
+| `NUTRILEDGER_PUBLIC_URL` | `http://localhost:8080` | External URL, used for OAuth metadata and host checks |
+| `NUTRILEDGER_TIMEZONE` | `UTC` | IANA zone that decides what "today" means |
+| `NUTRILEDGER_DV_REFERENCE` | `us-fda-2016` | `us-fda-2016` or `ca-hc-2016` |
+| `NUTRILEDGER_PROVIDERS` | `off,usda,cnf` | Enabled food databases (empty disables all) |
+| `NUTRILEDGER_USDA_API_KEY` | – | Needed for USDA ([free key](https://fdc.nal.usda.gov/api-key-signup)) |
+| `NUTRILEDGER_CONTACT` | project URL | Contact included in the User-Agent sent to providers |
+| `NUTRILEDGER_OWNER_PASSWORD` | – | Approves OAuth clients. Without it, only personal tokens work |
+| `NUTRILEDGER_ALLOWED_HOSTS` | – | Extra comma-separated Host values accepted on `/mcp` |
+| `NUTRILEDGER_BACKUP_DIR` | `backups/` next to the database | Destination for API and CLI backups |
+| `NUTRILEDGER_LOG` | `info` | Log filter |
+
+## Scopes
+
+| Scope | Grants |
+|---|---|
+| `foods:read` / `foods:write` | Food library, recipes, saved meals, nutrient definitions |
+| `diary:read` / `diary:write` | Diary entries and summaries |
+| `goals:read` / `goals:write` | Goals |
+| `body:read` / `body:write` | Body metrics |
+| `delete` | Destructive operations (these also need confirmation) |
+| `data:export` / `data:import` | Export and import |
+| `admin` | Everything, including tokens, OAuth clients, backups and the audit log |
+
+`read` and `write` are shorthand for all the `*:read` or `*:write` scopes.
+
+## MCP
+
+The `/mcp` endpoint uses Streamable HTTP. It negotiates protocol version `2025-11-25` and falls back to older versions
+down to `2024-11-05`. It provides:
+
+- **Tools** for the food library, external lookups, recipes, saved meals, the diary, goals, summaries, trends, body
+  metrics and import/export. Most tools return structured output with schemas.
+- **Resources:** the `nutrition-tracking` Agent Skill (`skill://nutrition-tracking/SKILL.md` and its references), plus
+  `nutriledger://nutrients`, `nutriledger://diary/today` and `nutriledger://goals/current`.
+- **Prompts:** `log-meal` and `review`.
+- **Server instructions** that summarise the skill, for clients that do not load skills.
+
+Destructive tools such as `delete_food`, `clear_diary_day` and `import_data` first return a preview and a short-lived
+`confirmation_token`. They act only when called again with that token.
+
+## REST API
+
+The REST API is served under `/api/v1` and uses `Authorization: Bearer <token>`. It has the same features as the MCP
+tools: `/foods`, `/recipes`, `/meals`, `/diary`, `/goals`, `/summary/{day|week|month}`, `/summary?from=&to=`,
+`/trends/{metric}`, `/analytics/top-sources`, `/body-metrics`, `/export`, `/import` and `/admin/*`.
+
+- Add an `Idempotency-Key` header to any write to make retries safe.
+- Destructive calls return `409 confirmation_required` with a preview. Repeat the call with
+  `X-Confirmation-Token: <token>` to carry it out.
+
+See [docs/api.md](docs/api.md) for request examples.
+
+## Operations
+
+See [docs/operations.md](docs/operations.md) for backup, restore, upgrades and security notes.
+
+## Development
+
+```sh
+cargo test           # unit and HTTP integration tests (REST, MCP, OAuth)
+cargo clippy --all-targets
+cargo fmt
+```
+
+## Licence and data sources
+
+- Open Food Facts data is available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+- USDA FoodData Central data is in the public domain (CC0).
+- Canadian Nutrient File data is available under the
+  [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
+
+NutriLedger saves the source and licence of every imported food.

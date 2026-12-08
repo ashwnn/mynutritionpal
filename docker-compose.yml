@@ -1,0 +1,38 @@
+# NutriLedger with Caddy for automatic HTTPS.
+# 1. cp .env.example .env and fill it in (NUTRILEDGER_DOMAIN must point at this host).
+# 2. docker compose up -d
+# 3. docker compose exec nutriledger nutriledger token create --name "my assistant"
+services:
+  nutriledger:
+    build: .
+    image: nutriledger:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NUTRILEDGER_PUBLIC_URL: https://${NUTRILEDGER_DOMAIN}
+      NUTRILEDGER_DATABASE: /data/nutriledger.db
+      NUTRILEDGER_BIND: 0.0.0.0:8080
+    volumes:
+      - nutriledger-data:/data
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [nutriledger]
+    environment:
+      NUTRILEDGER_DOMAIN: ${NUTRILEDGER_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  nutriledger-data:
+  caddy-data:
+  caddy-config:
