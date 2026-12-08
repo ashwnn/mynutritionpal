@@ -15,8 +15,8 @@ services:
       MYNUTRITIONPAL_DATABASE: /data/mynutritionpal.db
       MYNUTRITIONPAL_BIND: 0.0.0.0:8080
     ports:
-      # Host port is loopback-only; containers on apps can use http://mynutritionpal:8080.
-      - "127.0.0.1:8080:8080"
+      # Publish on all IPv4 host interfaces; containers on apps can use http://mynutritionpal:8080.
+      - "0.0.0.0:9933:8080"
     volumes:
       - ./data:/data
 

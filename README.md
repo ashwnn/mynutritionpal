@@ -46,8 +46,9 @@ docker compose up -d
 The container is named `mynutritionpal`, joins the external `apps` network and stores its database in `./data` on the
 host. The directory must be writable by container UID `10001`.
 
-The published port listens on `127.0.0.1:8080` on the host. TLS is not included. Point a host-based reverse proxy or
-tunnel at `http://127.0.0.1:8080`, or a proxy or tunnel container on `apps` at `http://mynutritionpal:8080`. Set
+The published port listens on `0.0.0.0:9933` (all IPv4 interfaces) on the host. TLS is not included. Restrict direct
+access with firewall rules as appropriate. Point a host-based reverse proxy or tunnel at `http://127.0.0.1:9933`,
+or a proxy or tunnel container on `apps` at `http://mynutritionpal:8080`. Set
 `MYNUTRITIONPAL_PUBLIC_URL` to the public `https://` URL. The MCP endpoint is then available at `<public URL>/mcp`.
 
 ### Connect an assistant
