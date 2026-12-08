@@ -204,7 +204,7 @@ pub fn period_range(period: Period, date: NaiveDate) -> (NaiveDate, NaiveDate) {
     }
 }
 
-fn days(from: NaiveDate, to: NaiveDate) -> impl Iterator<Item = NaiveDate> {
+pub(crate) fn days(from: NaiveDate, to: NaiveDate) -> impl Iterator<Item = NaiveDate> {
     from.iter_days().take_while(move |d| *d <= to)
 }
 
@@ -219,7 +219,7 @@ impl Ledger {
             .or_else(|| self.nutrient_def(key).and_then(|d| d.daily_value))
     }
 
-    fn summarise(
+    pub(crate) fn summarise(
         &self,
         totals: &BTreeMap<String, Total>,
         divisor: f64,
@@ -259,7 +259,10 @@ impl Ledger {
         out
     }
 
-    fn notes_for(entries: &[DiaryEntry], totals: &BTreeMap<String, Total>) -> Vec<String> {
+    pub(crate) fn notes_for(
+        entries: &[DiaryEntry],
+        totals: &BTreeMap<String, Total>,
+    ) -> Vec<String> {
         let mut notes = Vec::new();
         let estimated = entries
             .iter()
@@ -334,9 +337,22 @@ impl Ledger {
         from: NaiveDate,
         to: NaiveDate,
     ) -> Result<PeriodSummary> {
-        actor.require(Scope::DiaryRead)?;
         if (to - from).num_days() > 366 {
             return Err(Error::validation("summaries are limited to 366 days"));
+        }
+        Ok(self.period_report(actor, from, to).await?.0)
+    }
+
+    /// Period summary plus the summed nutrient totals over the range (no range limit).
+    pub(crate) async fn period_report(
+        &self,
+        actor: &Actor,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Result<(PeriodSummary, BTreeMap<String, Total>)> {
+        actor.require(Scope::DiaryRead)?;
+        if to < from {
+            return Err(Error::validation("`from` must not be after `to`"));
         }
         let entries = self.entries_between(from, to, None).await?;
         let with_goals = actor.scopes.contains(Scope::GoalsRead);
@@ -456,7 +472,7 @@ impl Ledger {
                 days_in_period - days_logged
             ));
         }
-        Ok(PeriodSummary {
+        let summary = PeriodSummary {
             from: from.to_string(),
             to: to.to_string(),
             days_in_period,
@@ -466,7 +482,8 @@ impl Ledger {
             adherence,
             weight,
             notes,
-        })
+        };
+        Ok((summary, combined))
     }
 
     /// Summary for a period containing `date`.

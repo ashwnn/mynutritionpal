@@ -457,6 +457,8 @@ async fn mcp_initialise_and_call_tool() {
         "daily_summary",
         "search_external_foods",
         "set_goals",
+        "today_progress",
+        "intake_history",
     ] {
         assert!(names.contains(&expected), "missing tool {expected}");
     }
@@ -499,4 +501,78 @@ async fn mcp_rejects_foreign_host() {
         .unwrap();
     let resp = app.router.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn today_progress_and_history_windows() {
+    let app = App::new().await;
+    let t = app.token("read write").await;
+    let (status, _) = app
+        .call("POST", "/api/v1/goals", Some(&t), Some(json!({ "effective_from": "2020-01-01", "targets": { "energy_kcal": { "target": 2000 }, "protein_g": { "min": 120 } } })), &[])
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let now = chrono::Utc::now();
+    let recent = (now - chrono::Duration::hours(1)).to_rfc3339();
+    let old = (now - chrono::Duration::days(20)).date_naive().to_string();
+    for body in [
+        json!({ "name": "Lunch", "nutrients": { "calories": 600, "protein": 40 }, "consumed_at": recent }),
+        json!({ "name": "Old dinner", "nutrients": { "calories": 900 }, "date": old, "meal": "dinner" }),
+    ] {
+        let (status, b) = app
+            .call("POST", "/api/v1/diary/quick-add", Some(&t), Some(body), &[])
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{b}");
+    }
+
+    let (status, today) = app
+        .call("GET", "/api/v1/progress/today", Some(&t), None, &[])
+        .await;
+    assert_eq!(status, StatusCode::OK, "{today}");
+    // `recent` may fall on yesterday right after midnight UTC; only assert when it is today.
+    if (now - chrono::Duration::hours(1)).date_naive() == now.date_naive() {
+        assert_eq!(today["calories"]["consumed_kcal"], json!(600.0), "{today}");
+        assert_eq!(today["calories"]["remaining_kcal"], json!(1400.0));
+        assert_eq!(today["calories"]["status"], json!("under"));
+        assert_eq!(today["goal_nutrients"][0]["key"], json!("protein_g"));
+    }
+    assert_eq!(today["calories"]["target_kcal"], json!(2000.0));
+
+    let total = |h: &Value| {
+        h["totals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|n| n["key"] == "energy_kcal")
+            .map(|n| n["amount"].as_f64().unwrap())
+    };
+    let (_, h24) = app
+        .call("GET", "/api/v1/history/24h", Some(&t), None, &[])
+        .await;
+    assert_eq!(total(&h24), Some(600.0), "{h24}");
+    let (_, h7) = app
+        .call("GET", "/api/v1/history/7d", Some(&t), None, &[])
+        .await;
+    assert_eq!(h7["days_in_period"], json!(7));
+    assert_eq!(total(&h7), Some(600.0));
+    let (_, h30) = app
+        .call("GET", "/api/v1/history/30d", Some(&t), None, &[])
+        .await;
+    assert_eq!(total(&h30), Some(1500.0));
+    assert_eq!(h30["days"].as_array().unwrap().len(), 30);
+    let (_, h90) = app
+        .call("GET", "/api/v1/history/90d", Some(&t), None, &[])
+        .await;
+    assert!(
+        h90["days"].is_null() && !h90["buckets"].as_array().unwrap().is_empty(),
+        "{h90}"
+    );
+    let (_, all) = app
+        .call("GET", "/api/v1/history/all", Some(&t), None, &[])
+        .await;
+    assert_eq!(all["from"], json!(old));
+    assert_eq!(all["entries"], json!(2));
+    let (status, _) = app
+        .call("GET", "/api/v1/history/1y", Some(&t), None, &[])
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }

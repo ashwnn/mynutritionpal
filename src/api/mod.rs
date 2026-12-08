@@ -168,6 +168,8 @@ pub fn router() -> Router<Arc<Ledger>> {
         )
         .route("/goals", get(get_goals).post(set_goals))
         .route("/goals/history", get(goal_history))
+        .route("/progress/today", get(today_progress))
+        .route("/history/{window}", get(intake_history))
         .route("/summary", get(range_summary))
         .route("/summary/{period}", get(period_summary))
         .route("/trends/{metric}", get(trend))
@@ -553,6 +555,16 @@ async fn period_summary(
     let period: Period = serde_json::from_value(Value::String(period))
         .map_err(|_| Error::validation("period must be day, week or month"))?;
     json(l.summary(&ctx.actor, period, q.date.as_deref()).await?)
+}
+
+async fn today_progress(ctx: Ctx, State(l): AppState) -> ApiResult {
+    json(l.today_progress(&ctx.actor).await?)
+}
+
+async fn intake_history(ctx: Ctx, State(l): AppState, Path(window): Path<String>) -> ApiResult {
+    let window = crate::service::HistoryWindow::parse(&window)
+        .ok_or_else(|| Error::validation("window must be 24h, 7d, 30d, 90d or all"))?;
+    json(l.intake_history(&ctx.actor, window).await?)
 }
 
 async fn range_summary(ctx: Ctx, State(l): AppState, Query(q): Query<RangeQuery>) -> ApiResult {

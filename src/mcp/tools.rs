@@ -19,9 +19,10 @@ use crate::{
     error::Error,
     service::{
         BodyMetric, BulkResult, CreateFood, DailySummary, DayDiary, DiaryEntry, EntryPatch,
-        FoodPatch, FoodQuery, FoodSummary, FoodWrite, Goals, ImportExternal, ImportReport, LogFood,
-        LogMeal, MealInput, NewNutrient, NutrientDef, Period, PeriodSummary, QuickAdd, Recipe,
-        RecipeInput, RecipePatch, RecordBodyMetric, SavedMeal, SetGoals, TrendPoint,
+        FoodPatch, FoodQuery, FoodSummary, FoodWrite, Goals, HistoryWindow, ImportExternal,
+        ImportReport, IntakeHistory, LogFood, LogMeal, MealInput, NewNutrient, NutrientDef, Period,
+        PeriodSummary, QuickAdd, Recipe, RecipeInput, RecipePatch, RecordBodyMetric, SavedMeal,
+        SetGoals, TodayProgress, TrendPoint,
     },
 };
 
@@ -245,6 +246,13 @@ pub(crate) struct CopyArgs {
     /// Put copies in this meal instead.
     #[serde(default)]
     pub(crate) to_meal: Option<String>,
+}
+
+/// History window.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct HistoryArgs {
+    /// `24h` (rolling, by time eaten), `7d`, `30d`, `90d` (each including today) or `all` (since the first entry).
+    pub(crate) window: HistoryWindow,
 }
 
 /// Summary request.
@@ -926,6 +934,37 @@ impl NutriLedgerMcp {
         Ok(Json(
             self.ledger
                 .daily_summary(&actor_from(&parts)?, a.date.as_deref())
+                .await?,
+        ))
+    }
+
+    #[tool(
+        description = "The user's goals in effect today and today's calorie intake against them: consumed, target, remaining, \
+percent of goal and over/under, plus every other nutrient that has a goal.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn today_progress(
+        &self,
+        Extension(parts): Extension<Parts>,
+    ) -> Result<Json<TodayProgress>, ToolError> {
+        Ok(Json(
+            self.ledger.today_progress(&actor_from(&parts)?).await?,
+        ))
+    }
+
+    #[tool(
+        description = "Intake history over the last 24 hours, 7 days, 30 days, 90 days or all time: totals, daily averages \
+against goals, goal adherence, weight change, and per-day (up to 31 days) or weekly/monthly rows.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn intake_history(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(a): Parameters<HistoryArgs>,
+    ) -> Result<Json<IntakeHistory>, ToolError> {
+        Ok(Json(
+            self.ledger
+                .intake_history(&actor_from(&parts)?, a.window)
                 .await?,
         ))
     }

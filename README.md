@@ -18,7 +18,8 @@ Your data stays in one SQLite file on your own server. The same data is also ava
   frying oil is absorbed). Their nutrition is calculated deterministically.
 - **Goals with history.** Goals can be set for calories, macros, any micronutrient and body weight. A new goal applies
   from its date and does not rewrite past days.
-- **Analytics.** Summaries cover a day, a week, a month or any custom range. They include remaining amounts, adherence,
+- **Analytics.** Today's calories against your goals, intake history over the last 24 hours, 7, 30 or 90 days or all
+  time, and summaries for a day, a week, a month or any custom range. They include remaining amounts, adherence,
   rolling trends, the top sources of each nutrient and body-weight change.
 - **External food databases (optional).** NutriLedger can search Open Food Facts, USDA FoodData Central and the Canadian
   Nutrient File. Imported foods keep their licence and citation. Text from these databases is treated as untrusted data.
@@ -30,17 +31,17 @@ Your data stays in one SQLite file on your own server. The same data is also ava
 - **Safety.** Tokens have scopes and can be revoked. OAuth 2.1 uses PKCE and dynamic client registration. Destructive
   operations need confirmation. Writes accept idempotency keys, and every change is recorded in the audit log.
 
-## Quick start (Docker Compose with HTTPS)
-
-You need a server with Docker and a DNS name that points to it.
+## Quick start (Docker Compose)
 
 ```sh
 git clone https://github.com/ashwnn/nutriledger && cd nutriledger
-cp .env.example .env        # set NUTRILEDGER_DOMAIN, NUTRILEDGER_OWNER_PASSWORD, NUTRILEDGER_TIMEZONE
+cp .env.example .env        # set NUTRILEDGER_PUBLIC_URL, NUTRILEDGER_OWNER_PASSWORD, NUTRILEDGER_TIMEZONE
 docker compose up -d
 ```
 
-Caddy obtains a TLS certificate. The MCP endpoint is then available at `https://<your-domain>/mcp`.
+The server listens on `127.0.0.1:8080` on the host. TLS is not included. To make it reachable, point a reverse proxy
+or a tunnel such as Cloudflare Tunnel at `http://127.0.0.1:8080`, and set `NUTRILEDGER_PUBLIC_URL` to the public
+`https://` URL. The MCP endpoint is then available at `<public URL>/mcp`.
 
 ### Connect an assistant
 
@@ -107,8 +108,13 @@ down to `2024-11-05`. It provides:
 
 - **Tools** for the food library, external lookups, recipes, saved meals, the diary, goals, summaries, trends, body
   metrics and import/export. Most tools return structured output with schemas.
-- **Resources:** the `nutrition-tracking` Agent Skill (`skill://nutrition-tracking/SKILL.md` and its references), plus
-  `nutriledger://nutrients`, `nutriledger://diary/today` and `nutriledger://goals/current`.
+- **Agent Skills**, served as `skill://` resources:
+  - `nutrition-tracking`: the main workflow for researching, logging and reviewing food.
+  - `nutrition-calculation`: when the exact product isn't known, log calories and the nutrients you limit about 10 %
+    above the best estimate, so a calorie goal reported as met really was met. Protein and fibre are not inflated.
+- **Other resources:** `nutriledger://nutrients`, `nutriledger://diary/today` and `nutriledger://goals/current`.
+- **Progress tools:** `today_progress` shows today's goals and calorie intake. `intake_history` covers `24h`, `7d`,
+  `30d`, `90d` or `all`.
 - **Prompts:** `log-meal` and `review`.
 - **Server instructions** that summarise the skill, for clients that do not load skills.
 
@@ -118,7 +124,8 @@ Destructive tools such as `delete_food`, `clear_diary_day` and `import_data` fir
 ## REST API
 
 The REST API is served under `/api/v1` and uses `Authorization: Bearer <token>`. It has the same features as the MCP
-tools: `/foods`, `/recipes`, `/meals`, `/diary`, `/goals`, `/summary/{day|week|month}`, `/summary?from=&to=`,
+tools: `/foods`, `/recipes`, `/meals`, `/diary`, `/goals`, `/progress/today`, `/history/{24h|7d|30d|90d|all}`,
+`/summary/{day|week|month}`, `/summary?from=&to=`,
 `/trends/{metric}`, `/analytics/top-sources`, `/body-metrics`, `/export`, `/import` and `/admin/*`.
 
 - Add an `Idempotency-Key` header to any write to make retries safe.

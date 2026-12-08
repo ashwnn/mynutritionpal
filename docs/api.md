@@ -65,6 +65,8 @@ curl -s $B/goals -H "Authorization: Bearer $T" -H 'Content-Type: application/jso
   "target_weight_kg": 75
 }'
 
+curl -s "$B/progress/today" -H "Authorization: Bearer $T"
+curl -s "$B/history/30d" -H "Authorization: Bearer $T"     # 24h, 7d, 30d, 90d or all
 curl -s "$B/summary/day?date=today" -H "Authorization: Bearer $T"
 curl -s "$B/summary/week" -H "Authorization: Bearer $T"
 curl -s "$B/summary?from=2026-01-01&to=2026-01-31" -H "Authorization: Bearer $T"

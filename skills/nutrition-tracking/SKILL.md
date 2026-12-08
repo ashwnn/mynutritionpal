@@ -26,14 +26,27 @@ submit it with its provenance. Never invent precision you do not have.
    - your own research: manufacturer nutrition facts, restaurant nutrition PDFs, official databases
      (USDA FDC, CNF, national food composition tables), then credible secondary sources;
    - the user's photo of a label or menu, read carefully (per serving vs per 100 g, %DV columns);
-   - for a composite dish, build a recipe from ingredients (see below).
+   - for a composite dish, build a recipe from ingredients (see below);
+   - if you can only estimate (no exact product, size or recipe), follow the
+     `nutrition-calculation` skill: log about 10 % above your best estimate for calories and the
+     nutrients the user limits, and note the margin.
    Create the food with `create_food`, including sources (URL, citation, licence when known),
    `confidence`, and `assumptions`.
 4. **Log it** with `log_food` (library food + quantity + unit), `log_saved_meal`, or `quick_add`
    for a one-off that is not worth saving. Use the user's local date and the right meal
    (`breakfast`, `lunch`, `dinner`, `snack`, or a custom name).
-5. **Report back** with `daily_summary`: totals, remaining versus goals, and any warnings or
+5. **Report back** with `today_progress` (calories eaten today against the goal, and other goal
+   nutrients) or `daily_summary` for the full breakdown. Mention remaining amounts, warnings and
    partial (lower-bound) totals. Keep the answer brief and state the main assumptions.
+
+## Reviewing history
+
+- "How am I doing today?" → `today_progress`.
+- "Last 24 hours", "this past week/month", "last 3 months", "all time" → `intake_history` with
+  `window` `24h`, `7d`, `30d`, `90d` or `all`. It returns totals, daily averages, goal adherence,
+  weight change and per-day or per-week/month breakdowns.
+- Calendar weeks or months, or custom dates → `period_summary`. A single nutrient over time →
+  `nutrient_trend`.
 
 ## Data rules that matter
 
@@ -103,3 +116,4 @@ submit it with its provenance. Never invent precision you do not have.
 
 - `references/portion-math.md` – conversions, raw/cooked yields, oil absorption, worked examples.
 - `references/data-model.md` – field-by-field shapes for foods, recipes and diary entries.
+- `nutrition-calculation` skill – when and how to add the conservative estimate margin.
