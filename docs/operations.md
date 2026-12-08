@@ -58,7 +58,9 @@ git pull && docker compose up -d --build
 
 ## Security notes
 
-- Put NutriLedger behind HTTPS. The Compose file includes Caddy for this. OAuth clients need a public `https://` URL.
+- Put NutriLedger behind HTTPS, using a reverse proxy or a tunnel such as Cloudflare Tunnel. OAuth clients need a
+  public `https://` URL, which must match `NUTRILEDGER_PUBLIC_URL`. Streamable HTTP uses server-sent events, so
+  turn off response buffering on `/mcp` if your proxy buffers responses.
 - `/mcp` rejects requests whose `Host` header is not `localhost`, the `NUTRILEDGER_PUBLIC_URL` host or an entry in
   `NUTRILEDGER_ALLOWED_HOSTS`. This protects against DNS rebinding.
 - Tokens are stored as SHA-256 hashes. A secret is shown only once, when it is created.
