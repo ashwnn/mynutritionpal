@@ -1,21 +1,26 @@
 # MyNutritionPal. TLS is left to you: put it behind a reverse proxy or a tunnel (e.g. Cloudflare Tunnel).
 # 1. cp .env.example .env and fill it in.
-# 2. docker compose up -d
-# 3. docker compose exec mynutritionpal mynutritionpal token create --name "my assistant"
+# 2. Ensure the apps network exists (docker network create apps if needed).
+# 3. mkdir -p data && sudo chown 10001 data && sudo chmod 700 data
+# 4. docker compose up -d
+# 5. docker compose exec mynutritionpal mynutritionpal token create --name "my assistant"
 services:
   mynutritionpal:
     build: .
     image: mynutritionpal:latest
+    container_name: mynutritionpal
     restart: unless-stopped
     env_file: .env
     environment:
       MYNUTRITIONPAL_DATABASE: /data/mynutritionpal.db
       MYNUTRITIONPAL_BIND: 0.0.0.0:8080
     ports:
-      # Only reachable from this host; point your proxy or tunnel at http://127.0.0.1:8080.
+      # Host port is loopback-only; containers on apps can use http://mynutritionpal:8080.
       - "127.0.0.1:8080:8080"
     volumes:
-      - mynutritionpal-data:/data
+      - ./data:/data
 
-volumes:
-  mynutritionpal-data:
+networks:
+  default:
+    name: apps
+    external: true
