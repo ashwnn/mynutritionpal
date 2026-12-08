@@ -36,12 +36,19 @@ Your data stays in one SQLite file on your own server. The same data is also ava
 ```sh
 git clone https://github.com/ashwnn/mynutritionpal && cd mynutritionpal
 cp .env.example .env        # set MYNUTRITIONPAL_PUBLIC_URL, MYNUTRITIONPAL_OWNER_PASSWORD, MYNUTRITIONPAL_TIMEZONE
+docker network inspect apps >/dev/null 2>&1 || docker network create apps
+mkdir -p data
+sudo chown 10001 data
+sudo chmod 700 data
 docker compose up -d
 ```
 
-The server listens on `127.0.0.1:8080` on the host. TLS is not included. To make it reachable, point a reverse proxy
-or a tunnel such as Cloudflare Tunnel at `http://127.0.0.1:8080`, and set `MYNUTRITIONPAL_PUBLIC_URL` to the public
-`https://` URL. The MCP endpoint is then available at `<public URL>/mcp`.
+The container is named `mynutritionpal`, joins the external `apps` network and stores its database in `./data` on the
+host. The directory must be writable by container UID `10001`.
+
+The published port listens on `127.0.0.1:8080` on the host. TLS is not included. Point a host-based reverse proxy or
+tunnel at `http://127.0.0.1:8080`, or a proxy or tunnel container on `apps` at `http://mynutritionpal:8080`. Set
+`MYNUTRITIONPAL_PUBLIC_URL` to the public `https://` URL. The MCP endpoint is then available at `<public URL>/mcp`.
 
 ### Connect an assistant
 

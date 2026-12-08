@@ -3,8 +3,8 @@
 ## Where data lives
 
 All data is in one SQLite database, `MYNUTRITIONPAL_DATABASE`. In Docker Compose it is `/data/mynutritionpal.db` in the
-`mynutritionpal-data` volume. The database runs in WAL mode, so `-wal` and `-shm` files sit next to it while the server
-runs.
+`./data` bind mount (`./data/mynutritionpal.db` on the host). The directory must be writable by container UID `10001`.
+The database runs in WAL mode, so `-wal` and `-shm` files sit next to it while the server runs.
 
 ## Backups
 
