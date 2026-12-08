@@ -1,0 +1,42 @@
+[package]
+name = "nutriledger"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+argon2 = "0.5"
+axum = { version = "0.8", features = ["macros"] }
+base64 = "0.23.1"
+chrono = { version = "0.4.45", features = ["serde"] }
+chrono-tz = "0.10.4"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+csv = "1.4.0"
+futures = "0.3.34"
+getrandom = "0.3"
+hex = "0.4.3"
+hmac = "0.13.0"
+http = "1"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "query"] }
+rmcp = { version = "3.12", features = ["server", "transport-streamable-http-server", "macros", "schemars", "skills-fs"] }
+schemars = "1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "derive", "chrono", "json"] }
+subtle = "2.6.1"
+thiserror = "2"
+tokio = { version = "1.54.1", features = ["full"] }
+tokio-util = "0.7.20"
+tower = "0.5"
+tower-http = { version = "0.7.1", features = ["trace", "cors", "limit"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt", "json"] }
+url = "2.5.9"
+uuid = { version = "1.29.3", features = ["v4", "v7", "serde"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tower = { version = "0.5", features = ["util"] }
+
+[lints.clippy]
+type_complexity = "allow"
