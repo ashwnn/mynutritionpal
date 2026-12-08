@@ -162,7 +162,7 @@ impl Providers {
     pub fn from_config(config: &Config) -> Result<Self> {
         let client = reqwest::Client::builder()
             .user_agent(format!(
-                "NutriLedger/{} ({})",
+                "MyNutritionPal/{} ({})",
                 env!("CARGO_PKG_VERSION"),
                 config.contact
             ))
@@ -195,7 +195,7 @@ impl Providers {
                 name: "USDA FoodData Central".into(),
                 enabled: self.usda_key.is_some(),
                 license: usda::LICENSE.into(),
-                coverage: "US generic foods (Foundation, SR Legacy, FNDDS) and branded products. Needs NUTRILEDGER_USDA_API_KEY.".into(),
+                coverage: "US generic foods (Foundation, SR Legacy, FNDDS) and branded products. Needs MYNUTRITIONPAL_USDA_API_KEY.".into(),
             },
             ProviderInfo {
                 id: "cnf".into(),

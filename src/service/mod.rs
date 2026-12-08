@@ -58,7 +58,7 @@ pub struct NutrientDef {
     /// Reference standard for `daily_value`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dv_reference: Option<String>,
-    /// Whether this nutrient ships with NutriLedger.
+    /// Whether this nutrient ships with MyNutritionPal.
     pub builtin: bool,
 }
 
@@ -76,7 +76,7 @@ impl NutrientCatalog for Registry {
     }
 }
 
-/// The NutriLedger application: database, configuration and providers.
+/// The MyNutritionPal application: database, configuration and providers.
 pub struct Ledger {
     pool: SqlitePool,
     config: Arc<Config>,

@@ -8,7 +8,7 @@ use axum::{
     http::{Request, StatusCode, header},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use nutriledger::{Config, Ledger};
+use mynutritionpal::{Config, Ledger};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
@@ -93,7 +93,7 @@ async fn authorization_code_flow_with_refresh_rotation() {
     let ledger = Ledger::open(Config::for_tests(dir.path().join("t.db")))
         .await
         .unwrap();
-    let app = nutriledger::server::app(Arc::clone(&ledger), CancellationToken::new()).unwrap();
+    let app = mynutritionpal::server::app(Arc::clone(&ledger), CancellationToken::new()).unwrap();
 
     let (status, _, body) =
         send(&app, get("/.well-known/oauth-protected-resource/mcp", None)).await;

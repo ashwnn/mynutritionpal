@@ -624,7 +624,7 @@ async fn delete_body(ctx: Ctx, State(l): AppState, Path(id): Path<String>) -> Ap
 async fn export_json(ctx: Ctx, State(l): AppState) -> ApiResult<Response> {
     let doc = l.export_json(&ctx.actor).await?;
     let name = format!(
-        "attachment; filename=\"nutriledger-{}.json\"",
+        "attachment; filename=\"mynutritionpal-{}.json\"",
         l.config().today()
     );
     Ok(([(header::CONTENT_DISPOSITION, name)], Json(doc)).into_response())
@@ -634,7 +634,7 @@ async fn export_csv(ctx: Ctx, State(l): AppState, Path(kind): Path<String>) -> A
     let kind = kind.trim_end_matches(".csv");
     let csv = l.export_csv(&ctx.actor, kind).await?;
     let name = format!(
-        "attachment; filename=\"nutriledger-{kind}-{}.csv\"",
+        "attachment; filename=\"mynutritionpal-{kind}-{}.csv\"",
         l.config().today()
     );
     Ok((

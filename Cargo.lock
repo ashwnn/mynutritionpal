@@ -1514,7 +1514,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nutriledger"
+name = "mynutritionpal"
 version = "0.1.0"
 dependencies = [
  "argon2",

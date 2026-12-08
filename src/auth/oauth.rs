@@ -88,8 +88,8 @@ async fn protected_resource(State(ledger): State<Arc<Ledger>>) -> impl IntoRespo
         "authorization_servers": [base],
         "scopes_supported": scopes_supported(),
         "bearer_methods_supported": ["header"],
-        "resource_name": "NutriLedger",
-        "resource_documentation": "https://github.com/ashwnn/nutriledger",
+        "resource_name": "MyNutritionPal",
+        "resource_documentation": "https://github.com/ashwnn/mynutritionpal",
     }))
 }
 
@@ -476,7 +476,7 @@ fn escape(s: &str) -> String {
 fn page(title: &str, body: &str) -> String {
     format!(
         r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title} · NutriLedger</title><style>
+<title>{title} · MyNutritionPal</title><style>
 body{{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#1d2433}}
 h1{{font-size:1.4rem}} .card{{border:1px solid #d7dce5;border-radius:10px;padding:1.25rem}}
 label.scope{{display:block;margin:.35rem 0}} small{{color:#5b6578}} .error{{color:#b42318}}
@@ -508,7 +508,7 @@ fn consent_page(p: &AuthorizeParams, v: &ValidRequest, sig: &str, error: Option<
         })
     };
     let body = format!(
-        r#"<div class="card"><p><strong>{client}</strong> wants to access your NutriLedger data.</p>
+        r#"<div class="card"><p><strong>{client}</strong> wants to access your MyNutritionPal data.</p>
 <p><small>It will be redirected to <code>{redirect}</code>. Only approve clients you set up yourself.</small></p>
 {error}<form method="post" action="/oauth/authorize">
 {h1}{h2}{h3}{h4}{h5}{h6}{h7}{h8}<input type="hidden" name="request_sig" value="{sig}">

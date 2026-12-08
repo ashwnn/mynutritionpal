@@ -1,4 +1,4 @@
-# NutriLedger data shapes
+# MyNutritionPal data shapes
 
 ## Food (`create_food`)
 

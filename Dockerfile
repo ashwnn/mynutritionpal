@@ -7,19 +7,19 @@ COPY migrations ./migrations
 COPY skills ./skills
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    cargo build --release --locked && cp target/release/nutriledger /nutriledger
+    cargo build --release --locked && cp target/release/mynutritionpal /mynutritionpal
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tzdata \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 --home-dir /data nutriledger \
-    && mkdir -p /data && chown nutriledger /data
-COPY --from=build /nutriledger /usr/local/bin/nutriledger
-USER nutriledger
-ENV NUTRILEDGER_DATABASE=/data/nutriledger.db \
-    NUTRILEDGER_BIND=0.0.0.0:8080
+    && useradd --system --uid 10001 --home-dir /data mynutritionpal \
+    && mkdir -p /data && chown mynutritionpal /data
+COPY --from=build /mynutritionpal /usr/local/bin/mynutritionpal
+USER mynutritionpal
+ENV MYNUTRITIONPAL_DATABASE=/data/mynutritionpal.db \
+    MYNUTRITIONPAL_BIND=0.0.0.0:8080
 VOLUME /data
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s CMD ["nutriledger", "healthcheck"]
-ENTRYPOINT ["nutriledger"]
+HEALTHCHECK --interval=30s --timeout=5s CMD ["mynutritionpal", "healthcheck"]
+ENTRYPOINT ["mynutritionpal"]
 CMD ["serve"]

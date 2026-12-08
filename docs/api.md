@@ -29,7 +29,7 @@ curl -s $B/foods -H "Authorization: Bearer $T" -H 'Content-Type: application/jso
 ## Log food
 
 The `unit` can be a mass or volume unit (`g`, `oz`, `ml`, `cup`, `tbsp`) when the food allows the conversion, `serving`,
-or one of the food's own serving labels. When you leave out `date`, it is today in `NUTRILEDGER_TIMEZONE`. When you
+or one of the food's own serving labels. When you leave out `date`, it is today in `MYNUTRITIONPAL_TIMEZONE`. When you
 leave out `meal`, it is chosen from the time of day.
 
 ```sh

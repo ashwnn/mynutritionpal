@@ -1,6 +1,6 @@
-# NutriLedger
+# MyNutritionPal
 
-NutriLedger is a self-hosted nutrition ledger that AI assistants use through MCP. There is no app to open. You tell
+MyNutritionPal is a self-hosted nutrition ledger that AI assistants use through MCP. There is no app to open. You tell
 Claude, ChatGPT or any other MCP client what you ate. The assistant looks the food up, works out the portion and logs it.
 Later it can answer questions such as "how much protein did I average this week?"
 
@@ -21,7 +21,7 @@ Your data stays in one SQLite file on your own server. The same data is also ava
 - **Analytics.** Today's calories against your goals, intake history over the last 24 hours, 7, 30 or 90 days or all
   time, and summaries for a day, a week, a month or any custom range. They include remaining amounts, adherence,
   rolling trends, the top sources of each nutrient and body-weight change.
-- **External food databases (optional).** NutriLedger can search Open Food Facts, USDA FoodData Central and the Canadian
+- **External food databases (optional).** MyNutritionPal can search Open Food Facts, USDA FoodData Central and the Canadian
   Nutrient File. Imported foods keep their licence and citation. Text from these databases is treated as untrusted data.
 - **Extensible nutrients.** The built-in registry covers energy, macros, fats, sugars, fibre, minerals and vitamins.
   You can define more, such as amino acids. Each value can hold an absolute amount, a %DV, or both. The DV reference it
@@ -34,13 +34,13 @@ Your data stays in one SQLite file on your own server. The same data is also ava
 ## Quick start (Docker Compose)
 
 ```sh
-git clone https://github.com/ashwnn/nutriledger && cd nutriledger
-cp .env.example .env        # set NUTRILEDGER_PUBLIC_URL, NUTRILEDGER_OWNER_PASSWORD, NUTRILEDGER_TIMEZONE
+git clone https://github.com/ashwnn/mynutritionpal && cd mynutritionpal
+cp .env.example .env        # set MYNUTRITIONPAL_PUBLIC_URL, MYNUTRITIONPAL_OWNER_PASSWORD, MYNUTRITIONPAL_TIMEZONE
 docker compose up -d
 ```
 
 The server listens on `127.0.0.1:8080` on the host. TLS is not included. To make it reachable, point a reverse proxy
-or a tunnel such as Cloudflare Tunnel at `http://127.0.0.1:8080`, and set `NUTRILEDGER_PUBLIC_URL` to the public
+or a tunnel such as Cloudflare Tunnel at `http://127.0.0.1:8080`, and set `MYNUTRITIONPAL_PUBLIC_URL` to the public
 `https://` URL. The MCP endpoint is then available at `<public URL>/mcp`.
 
 ### Connect an assistant
@@ -51,41 +51,41 @@ or a tunnel such as Cloudflare Tunnel at `http://127.0.0.1:8080`, and set `NUTRI
 - **Clients that use a static bearer token:** create a personal token and paste it into the client.
 
   ```sh
-  docker compose exec nutriledger nutriledger token create --name "Claude Desktop" --scopes "read write"
+  docker compose exec mynutritionpal mynutritionpal token create --name "Claude Desktop" --scopes "read write"
   ```
 
   Configure the client to send `Authorization: Bearer nlp_…`.
 
-To revoke access, run `nutriledger token revoke <id>` or call `DELETE /api/v1/admin/clients/{id}` for an OAuth client.
+To revoke access, run `mynutritionpal token revoke <id>` or call `DELETE /api/v1/admin/clients/{id}` for an OAuth client.
 
 ## Running without Docker
 
 ```sh
 cargo build --release
-NUTRILEDGER_OWNER_PASSWORD='a long passphrase' ./target/release/nutriledger serve
-./target/release/nutriledger token create --name cli --scopes admin
+MYNUTRITIONPAL_OWNER_PASSWORD='a long passphrase' ./target/release/mynutritionpal serve
+./target/release/mynutritionpal token create --name cli --scopes admin
 ```
 
 By default the server listens on `127.0.0.1:8080`. Put it behind a TLS reverse proxy before exposing it.
 
 ## Configuration
 
-Every setting can be given as an environment variable or as a matching `--flag` (run `nutriledger --help`).
+Every setting can be given as an environment variable or as a matching `--flag` (run `mynutritionpal --help`).
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `NUTRILEDGER_DATABASE` | `data/nutriledger.db` | SQLite file |
-| `NUTRILEDGER_BIND` | `127.0.0.1:8080` | Listen address |
-| `NUTRILEDGER_PUBLIC_URL` | `http://localhost:8080` | External URL, used for OAuth metadata and host checks |
-| `NUTRILEDGER_TIMEZONE` | `UTC` | IANA zone that decides what "today" means |
-| `NUTRILEDGER_DV_REFERENCE` | `us-fda-2016` | `us-fda-2016` or `ca-hc-2016` |
-| `NUTRILEDGER_PROVIDERS` | `off,usda,cnf` | Enabled food databases (empty disables all) |
-| `NUTRILEDGER_USDA_API_KEY` | – | Needed for USDA ([free key](https://fdc.nal.usda.gov/api-key-signup)) |
-| `NUTRILEDGER_CONTACT` | project URL | Contact included in the User-Agent sent to providers |
-| `NUTRILEDGER_OWNER_PASSWORD` | – | Approves OAuth clients. Without it, only personal tokens work |
-| `NUTRILEDGER_ALLOWED_HOSTS` | – | Extra comma-separated Host values accepted on `/mcp` |
-| `NUTRILEDGER_BACKUP_DIR` | `backups/` next to the database | Destination for API and CLI backups |
-| `NUTRILEDGER_LOG` | `info` | Log filter |
+| `MYNUTRITIONPAL_DATABASE` | `data/mynutritionpal.db` | SQLite file |
+| `MYNUTRITIONPAL_BIND` | `127.0.0.1:8080` | Listen address |
+| `MYNUTRITIONPAL_PUBLIC_URL` | `http://localhost:8080` | External URL, used for OAuth metadata and host checks |
+| `MYNUTRITIONPAL_TIMEZONE` | `UTC` | IANA zone that decides what "today" means |
+| `MYNUTRITIONPAL_DV_REFERENCE` | `us-fda-2016` | `us-fda-2016` or `ca-hc-2016` |
+| `MYNUTRITIONPAL_PROVIDERS` | `off,usda,cnf` | Enabled food databases (empty disables all) |
+| `MYNUTRITIONPAL_USDA_API_KEY` | – | Needed for USDA ([free key](https://fdc.nal.usda.gov/api-key-signup)) |
+| `MYNUTRITIONPAL_CONTACT` | project URL | Contact included in the User-Agent sent to providers |
+| `MYNUTRITIONPAL_OWNER_PASSWORD` | – | Approves OAuth clients. Without it, only personal tokens work |
+| `MYNUTRITIONPAL_ALLOWED_HOSTS` | – | Extra comma-separated Host values accepted on `/mcp` |
+| `MYNUTRITIONPAL_BACKUP_DIR` | `backups/` next to the database | Destination for API and CLI backups |
+| `MYNUTRITIONPAL_LOG` | `info` | Log filter |
 
 ## Scopes
 
@@ -112,7 +112,7 @@ down to `2024-11-05`. It provides:
   - `nutrition-tracking`: the main workflow for researching, logging and reviewing food.
   - `nutrition-calculation`: when the exact product isn't known, log calories and the nutrients you limit about 10 %
     above the best estimate, so a calorie goal reported as met really was met. Protein and fibre are not inflated.
-- **Other resources:** `nutriledger://nutrients`, `nutriledger://diary/today` and `nutriledger://goals/current`.
+- **Other resources:** `mynutritionpal://nutrients`, `mynutritionpal://diary/today` and `mynutritionpal://goals/current`.
 - **Progress tools:** `today_progress` shows today's goals and calorie intake. `intake_history` covers `24h`, `7d`,
   `30d`, `90d` or `all`.
 - **Prompts:** `log-meal` and `review`.
@@ -153,4 +153,4 @@ cargo fmt
 - Canadian Nutrient File data is available under the
   [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
 
-NutriLedger saves the source and licence of every imported food.
+MyNutritionPal saves the source and licence of every imported food.

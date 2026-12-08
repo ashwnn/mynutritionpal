@@ -7,7 +7,7 @@ use axum::{
 };
 use serde_json::json;
 
-/// Result alias used across NutriLedger.
+/// Result alias used across MyNutritionPal.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 /// Errors surfaced to API and MCP clients.

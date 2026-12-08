@@ -6,10 +6,10 @@ All numbers are typical values for estimation. Prefer measured weights and speci
 
 `nutrient for portion = nutrient per basis × (portion amount ÷ basis amount)`
 
-Example: 389 kcal per 100 g, eaten 27 g → 389 × 27 / 100 = 105.03 kcal. NutriLedger does this for
+Example: 389 kcal per 100 g, eaten 27 g → 389 × 27 / 100 = 105.03 kcal. MyNutritionPal does this for
 you when you log `27 g` of a food stored per 100 g.
 
-## Units NutriLedger converts
+## Units MyNutritionPal converts
 
 | Unit | Value |
 | --- | --- |

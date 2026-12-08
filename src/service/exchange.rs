@@ -18,7 +18,7 @@ use crate::{
 };
 
 /// Export format identifier.
-pub const EXPORT_FORMAT: &str = "nutriledger-export";
+pub const EXPORT_FORMAT: &str = "mynutritionpal-export";
 /// Export format version.
 pub const EXPORT_VERSION: u32 = 1;
 
@@ -82,7 +82,7 @@ pub struct DiaryRecord {
 /// A complete, portable export of all user data.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportDocument {
-    /// Always `nutriledger-export`.
+    /// Always `mynutritionpal-export`.
     pub format: String,
     /// Format version.
     pub version: u32,
@@ -1027,7 +1027,7 @@ impl Ledger {
         std::fs::create_dir_all(self.config.backup_dir())
             .map_err(|e| Error::Internal(format!("create backup dir: {e}")))?;
         let name = format!(
-            "nutriledger-{}.db",
+            "mynutritionpal-{}.db",
             chrono::Utc::now().format("%Y%m%dT%H%M%SZ")
         );
         let path = self.config.backup_dir().join(&name);

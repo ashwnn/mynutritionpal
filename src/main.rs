@@ -1,9 +1,9 @@
-//! NutriLedger command-line entry point.
+//! MyNutritionPal command-line entry point.
 
 use std::{io::Read, path::PathBuf, process::ExitCode};
 
 use clap::{Parser, Subcommand};
-use nutriledger::{
+use mynutritionpal::{
     Config, Ledger,
     auth::{NewToken, scopes::Actor},
 };
@@ -11,7 +11,7 @@ use tracing_subscriber::EnvFilter;
 
 #[derive(Parser)]
 #[command(
-    name = "nutriledger",
+    name = "mynutritionpal",
     version,
     about = "Self-hosted, MCP-native nutrition tracking server"
 )]
@@ -41,7 +41,7 @@ enum Command {
         #[arg(default_value = "-")]
         out: PathBuf,
     },
-    /// Import a NutriLedger JSON export, adding records that do not exist yet.
+    /// Import a MyNutritionPal JSON export, adding records that do not exist yet.
     Import {
         /// Input path.
         file: PathBuf,
@@ -80,7 +80,7 @@ async fn main() -> ExitCode {
     let cli = Cli::parse();
     tracing_subscriber::fmt()
         .with_env_filter(
-            EnvFilter::try_from_env("NUTRILEDGER_LOG")
+            EnvFilter::try_from_env("MYNUTRITIONPAL_LOG")
                 .unwrap_or_else(|_| EnvFilter::new("info,sqlx=warn")),
         )
         .with_writer(std::io::stderr)
@@ -114,7 +114,7 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     let ledger = Ledger::open(cli.config).await?;
     let admin = Actor::local();
     match cli.command.unwrap_or(Command::Serve) {
-        Command::Serve => nutriledger::server::serve(ledger).await?,
+        Command::Serve => mynutritionpal::server::serve(ledger).await?,
         Command::Healthcheck => unreachable!("handled above"),
         Command::Token(TokenCommand::Create {
             name,
@@ -158,7 +158,7 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         Command::SetPassword => {
             let mut password = String::new();
             std::io::stdin().read_to_string(&mut password)?;
-            nutriledger::auth::set_owner_password(
+            mynutritionpal::auth::set_owner_password(
                 ledger.pool(),
                 password.trim_end_matches(['\r', '\n']),
             )
@@ -182,7 +182,7 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             let doc = serde_json::from_str(&std::fs::read_to_string(&file)?)?;
             let preview = ledger.import_json(&admin, doc, None).await;
             let token = match preview {
-                Err(nutriledger::error::Error::ConfirmationRequired {
+                Err(mynutritionpal::error::Error::ConfirmationRequired {
                     preview,
                     confirmation_token,
                 }) => {

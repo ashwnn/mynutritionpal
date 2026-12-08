@@ -1,4 +1,4 @@
-//! NutriLedger: a self-hosted, headless, MCP-native nutrition tracking backend.
+//! MyNutritionPal: a self-hosted, headless, MCP-native nutrition tracking backend.
 #![warn(unreachable_pub, missing_docs)]
 
 pub mod api;

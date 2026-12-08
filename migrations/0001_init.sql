@@ -1,4 +1,4 @@
--- NutriLedger initial schema. All timestamps are RFC 3339 UTC strings; dates are YYYY-MM-DD.
+-- MyNutritionPal initial schema. All timestamps are RFC 3339 UTC strings; dates are YYYY-MM-DD.
 
 CREATE TABLE settings (
     key   TEXT PRIMARY KEY,

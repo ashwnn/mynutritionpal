@@ -43,7 +43,7 @@ pub const SKILL_FILES: &[(&str, &str)] = &[
 ];
 
 const INSTRUCTIONS: &str = "\
-NutriLedger is the user's self-hosted nutrition tracker. You research and estimate food; NutriLedger stores data and \
+MyNutritionPal is the user's self-hosted nutrition tracker. You research and estimate food; MyNutritionPal stores data and \
 does all portion, recipe and total calculations.\n\
 Workflow: (1) search the user's library (search_foods, recent_foods, find_barcode) before creating anything; \
 (2) if missing, use search_external_foods/import_external_food, or research official sources and call create_food \
@@ -76,14 +76,14 @@ pub fn materialise_skills(dir: &Path) -> std::io::Result<()> {
 
 /// One MCP session's handler.
 #[derive(Clone)]
-pub struct NutriLedgerMcp {
+pub struct MyNutritionPalMcp {
     ledger: Arc<Ledger>,
     skills: Arc<SkillCatalog>,
     tool_router: ToolRouter<Self>,
     prompt_router: PromptRouter<Self>,
 }
 
-impl NutriLedgerMcp {
+impl MyNutritionPalMcp {
     /// Creates a handler.
     pub fn new(ledger: Arc<Ledger>, skills: Arc<SkillCatalog>) -> Self {
         Self {
@@ -134,7 +134,7 @@ pub struct ReviewPrompt {
 
 #[prompt_router]
 #[allow(missing_docs)]
-impl NutriLedgerMcp {
+impl MyNutritionPalMcp {
     /// Log food described in natural language.
     #[prompt(
         name = "log-meal",
@@ -148,7 +148,7 @@ impl NutriLedgerMcp {
         vec![PromptMessage::new_text(
             Role::User,
             format!(
-                "Log this{meal} in NutriLedger: {}\n\nFollow the nutrition-tracking skill: search my library first, research \
+                "Log this{meal} in MyNutritionPal: {}\n\nFollow the nutrition-tracking skill: search my library first, research \
                  anything missing, account for cooking oil, sauces and raw vs cooked weight, state your assumptions, log it, \
                  then show my updated daily totals and what remains of my goals.",
                 p.description
@@ -166,7 +166,7 @@ impl NutriLedgerMcp {
         vec![PromptMessage::new_text(
             Role::User,
             format!(
-                "Using NutriLedger, review my nutrition for this {period}: totals and averages, goal adherence, notable \
+                "Using MyNutritionPal, review my nutrition for this {period}: totals and averages, goal adherence, notable \
                  nutrients that are low or high, and my weight trend if recorded. Mention where totals are partial because \
                  nutrient data is missing. Be factual; do not give dietary coaching unless I ask."
             ),
@@ -176,12 +176,12 @@ impl NutriLedgerMcp {
 
 #[tool_handler(router = self.tool_router)]
 #[prompt_handler(router = self.prompt_router)]
-impl ServerHandler for NutriLedgerMcp {
+impl ServerHandler for MyNutritionPalMcp {
     fn get_info(&self) -> ServerConfig {
-        let mut info = Implementation::new("nutriledger", env!("CARGO_PKG_VERSION"))
-            .with_title("NutriLedger")
+        let mut info = Implementation::new("mynutritionpal", env!("CARGO_PKG_VERSION"))
+            .with_title("MyNutritionPal")
             .with_description("Self-hosted nutrition tracking: food library, diary, recipes, goals, body metrics and analytics");
-        info.website_url = Some("https://github.com/ashwnn/nutriledger".into());
+        info.website_url = Some("https://github.com/ashwnn/mynutritionpal".into());
         ServerConfig::new(
             ServerCapabilities::builder()
                 .enable_tools()
@@ -225,15 +225,15 @@ impl ServerHandler for NutriLedgerMcp {
     ) -> Result<ListResourcesResult, McpError> {
         let mut resources = self.skills.resources();
         resources.extend([
-            Resource::new("nutriledger://nutrients", "nutrients")
+            Resource::new("mynutritionpal://nutrients", "nutrients")
                 .with_title("Nutrient registry")
                 .with_description("All nutrient keys, units, categories and daily values")
                 .with_mime_type("application/json"),
-            Resource::new("nutriledger://diary/today", "diary-today")
+            Resource::new("mynutritionpal://diary/today", "diary-today")
                 .with_title("Today's summary")
                 .with_description("Today's diary totals, goals and remaining amounts")
                 .with_mime_type("application/json"),
-            Resource::new("nutriledger://goals/current", "goals-current")
+            Resource::new("mynutritionpal://goals/current", "goals-current")
                 .with_title("Current goals")
                 .with_description("Goals in effect today")
                 .with_mime_type("application/json"),
@@ -251,18 +251,18 @@ impl ServerHandler for NutriLedgerMcp {
         }
         let actor = context_actor(&context)?;
         let value = match request.uri.as_str() {
-            "nutriledger://nutrients" => serde_json::to_value(
+            "mynutritionpal://nutrients" => serde_json::to_value(
                 self.ledger
                     .list_nutrients(&actor)
                     .map_err(|e| mcp_error(&e))?,
             ),
-            "nutriledger://diary/today" => serde_json::to_value(
+            "mynutritionpal://diary/today" => serde_json::to_value(
                 self.ledger
                     .daily_summary(&actor, None)
                     .await
                     .map_err(|e| mcp_error(&e))?,
             ),
-            "nutriledger://goals/current" => serde_json::to_value(
+            "mynutritionpal://goals/current" => serde_json::to_value(
                 self.ledger
                     .get_goals(&actor, None)
                     .await

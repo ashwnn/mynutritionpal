@@ -1,11 +1,11 @@
 ---
 name: nutrition-tracking
-description: Research, calculate, log and review nutrition with a NutriLedger server. Use when the user mentions food they ate or plan to eat, asks about calories, macros or micronutrients, wants to save a food, recipe or meal, set nutrition or weight goals, record body weight, or review intake and progress.
+description: Research, calculate, log and review nutrition with a MyNutritionPal server. Use when the user mentions food they ate or plan to eat, asks about calories, macros or micronutrients, wants to save a food, recipe or meal, set nutrition or weight goals, record body weight, or review intake and progress.
 ---
 
-# Nutrition tracking with NutriLedger
+# Nutrition tracking with MyNutritionPal
 
-NutriLedger stores the user's food library, diary, goals and body metrics, and does the arithmetic
+MyNutritionPal stores the user's food library, diary, goals and body metrics, and does the arithmetic
 (portion scaling, recipe totals, daily sums, %DV, goal progress) deterministically. Your job is to
 work out **what** was eaten and **how much**, find or research trustworthy nutrition data, and
 submit it with its provenance. Never invent precision you do not have.
@@ -51,7 +51,7 @@ submit it with its provenance. Never invent precision you do not have.
 ## Data rules that matter
 
 - **Unknown is not zero.** Only send nutrients you actually know. Send `0` only when the source
-  states zero. Missing nutrients make totals partial, which NutriLedger reports.
+  states zero. Missing nutrients make totals partial, which MyNutritionPal reports.
 - **Calories are required** for every food. Other nutrients are optional but valuable: send
   protein, fat, carbohydrate, fibre, sugars, sodium and saturated fat whenever available.
 - **Nutrient keys** are canonical (`energy_kcal`, `protein_g`, `fat_total_g`,
@@ -65,7 +65,7 @@ submit it with its provenance. Never invent precision you do not have.
   per 100 g (or 100 ml) from labels and databases, and add servings with their gram weight, e.g.
   `{ "label": "1 bar", "mass_g": 40, "is_default": true }`. Add `density_g_per_ml` only when known.
 - **Units when logging**: `g`, `kg`, `oz`, `lb`, `ml`, `l`, `tsp`, `tbsp`, `cup`, `fl_oz`,
-  `serving`, or a serving label such as `slice`. NutriLedger refuses conversions it cannot
+  `serving`, or a serving label such as `slice`. MyNutritionPal refuses conversions it cannot
   justify (e.g. cups of a food with no density); add the missing serving or density instead of
   guessing.
 - **Confidence**: `verified` (label, manufacturer or official database, used as-is),
@@ -80,8 +80,8 @@ submit it with its provenance. Never invent precision you do not have.
   triple. Match the weight state to the data (see `references/portion-math.md`).
 - Count added fats, sauces, dressings, sugar in drinks, and cooking oil. For pan-frying, assume
   only part of the oil is absorbed and record the fraction (recipe ingredient `fraction`).
-- Do not round intermediate results; NutriLedger rounds only for display.
-- Cross-check: energy ≈ 4×protein + 4×carbohydrate + 9×fat (+7×alcohol). NutriLedger warns about
+- Do not round intermediate results; MyNutritionPal rounds only for display.
+- Cross-check: energy ≈ 4×protein + 4×carbohydrate + 9×fat (+7×alcohol). MyNutritionPal warns about
   large mismatches; read and resolve its warnings.
 - Restaurant and packaged foods: prefer the official nutrition information for the exact item and
   size. Note the region (US and Canadian products differ).
@@ -89,7 +89,7 @@ submit it with its provenance. Never invent precision you do not have.
 ## Recipes and saved meals
 
 - `create_recipe` takes ingredients that are library foods with quantities, plus `servings`
-  and/or `cooked_weight_g`. NutriLedger computes per-serving (or per-gram) nutrition and keeps it in
+  and/or `cooked_weight_g`. MyNutritionPal computes per-serving (or per-gram) nutrition and keeps it in
   sync when ingredients change. Use `preview_recipe` first if unsure.
 - Then log portions of the recipe by `serving` or by cooked grams.
 - `create_saved_meal` stores a set of foods eaten together ("usual breakfast"); `log_saved_meal`
@@ -98,7 +98,7 @@ submit it with its provenance. Never invent precision you do not have.
 ## Goals and body metrics
 
 - `set_goals` creates a new goal version from a date (history is kept). Targets per nutrient can be
-  `target`, `min` and/or `max`. Do not invent goals; only set what the user asks for. NutriLedger
+  `target`, `min` and/or `max`. Do not invent goals; only set what the user asks for. MyNutritionPal
   does not coach or adapt targets.
 - `record_body_metric` for weight (kg or lb), body-fat % and waist. `nutrient_trend` with
   `weight` shows the 7-day average.

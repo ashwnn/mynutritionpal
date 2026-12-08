@@ -7,7 +7,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode, header},
 };
-use nutriledger::{
+use mynutritionpal::{
     Config, Ledger,
     auth::{NewToken, scopes::Actor},
 };
@@ -28,7 +28,7 @@ impl App {
         config.backup_dir = Some(dir.path().join("backups"));
         let ledger = Ledger::open(config).await.unwrap();
         let router =
-            nutriledger::server::app(Arc::clone(&ledger), CancellationToken::new()).unwrap();
+            mynutritionpal::server::app(Arc::clone(&ledger), CancellationToken::new()).unwrap();
         Self {
             router,
             _dir: dir,
@@ -363,7 +363,7 @@ async fn export_import_round_trip() {
         .call("GET", "/api/v1/export", Some(&t), None, &[])
         .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(export["format"], json!("nutriledger-export"));
+    assert_eq!(export["format"], json!("mynutritionpal-export"));
 
     let target = App::new().await;
     let t2 = target.token("admin").await;

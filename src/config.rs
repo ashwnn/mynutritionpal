@@ -1,4 +1,4 @@
-//! Runtime configuration, read from CLI flags or `NUTRILEDGER_*` environment variables.
+//! Runtime configuration, read from CLI flags or `MYNUTRITIONPAL_*` environment variables.
 
 use std::{net::SocketAddr, path::PathBuf};
 
@@ -12,57 +12,57 @@ pub struct Config {
     /// SQLite database file.
     #[arg(
         long,
-        env = "NUTRILEDGER_DATABASE",
-        default_value = "data/nutriledger.db"
+        env = "MYNUTRITIONPAL_DATABASE",
+        default_value = "data/mynutritionpal.db"
     )]
     pub database: PathBuf,
 
     /// Address to listen on.
-    #[arg(long, env = "NUTRILEDGER_BIND", default_value = "127.0.0.1:8080")]
+    #[arg(long, env = "MYNUTRITIONPAL_BIND", default_value = "127.0.0.1:8080")]
     pub bind: SocketAddr,
 
     /// Public base URL clients use to reach the server (used for OAuth metadata).
     #[arg(
         long,
-        env = "NUTRILEDGER_PUBLIC_URL",
+        env = "MYNUTRITIONPAL_PUBLIC_URL",
         default_value = "http://localhost:8080"
     )]
     pub public_url: String,
 
     /// IANA time zone used to decide what "today" means.
-    #[arg(long, env = "NUTRILEDGER_TIMEZONE", default_value = "UTC")]
+    #[arg(long, env = "MYNUTRITIONPAL_TIMEZONE", default_value = "UTC")]
     pub timezone: Tz,
 
     /// Daily value reference used for %DV of totals (`us-fda-2016` or `ca-hc-2016`).
-    #[arg(long, env = "NUTRILEDGER_DV_REFERENCE", default_value = "us-fda-2016")]
+    #[arg(long, env = "MYNUTRITIONPAL_DV_REFERENCE", default_value = "us-fda-2016")]
     pub dv_reference: String,
 
     /// Comma-separated external food providers to enable (`off`, `usda`, `cnf`).
-    #[arg(long, env = "NUTRILEDGER_PROVIDERS", default_value = "off,usda,cnf")]
+    #[arg(long, env = "MYNUTRITIONPAL_PROVIDERS", default_value = "off,usda,cnf")]
     pub providers: String,
 
     /// USDA FoodData Central API key (the `usda` provider is disabled without it).
-    #[arg(long, env = "NUTRILEDGER_USDA_API_KEY", hide_env_values = true)]
+    #[arg(long, env = "MYNUTRITIONPAL_USDA_API_KEY", hide_env_values = true)]
     pub usda_api_key: Option<String>,
 
     /// Contact (email or URL) sent in the User-Agent to external providers.
     #[arg(
         long,
-        env = "NUTRILEDGER_CONTACT",
-        default_value = "https://github.com/ashwnn/nutriledger"
+        env = "MYNUTRITIONPAL_CONTACT",
+        default_value = "https://github.com/ashwnn/mynutritionpal"
     )]
     pub contact: String,
 
     /// Owner password for the OAuth consent page. Stored as an Argon2 hash.
-    #[arg(long, env = "NUTRILEDGER_OWNER_PASSWORD", hide_env_values = true)]
+    #[arg(long, env = "MYNUTRITIONPAL_OWNER_PASSWORD", hide_env_values = true)]
     pub owner_password: Option<String>,
 
     /// Extra allowed `Host` header values for the MCP endpoint (comma-separated).
-    #[arg(long, env = "NUTRILEDGER_ALLOWED_HOSTS", default_value = "")]
+    #[arg(long, env = "MYNUTRITIONPAL_ALLOWED_HOSTS", default_value = "")]
     pub allowed_hosts: String,
 
     /// Directory for backups made through the API (default: `backups/` next to the database).
-    #[arg(long, env = "NUTRILEDGER_BACKUP_DIR")]
+    #[arg(long, env = "MYNUTRITIONPAL_BACKUP_DIR")]
     pub backup_dir: Option<PathBuf>,
 }
 

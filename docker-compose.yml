@@ -1,21 +1,21 @@
-# NutriLedger. TLS is left to you: put it behind a reverse proxy or a tunnel (e.g. Cloudflare Tunnel).
+# MyNutritionPal. TLS is left to you: put it behind a reverse proxy or a tunnel (e.g. Cloudflare Tunnel).
 # 1. cp .env.example .env and fill it in.
 # 2. docker compose up -d
-# 3. docker compose exec nutriledger nutriledger token create --name "my assistant"
+# 3. docker compose exec mynutritionpal mynutritionpal token create --name "my assistant"
 services:
-  nutriledger:
+  mynutritionpal:
     build: .
-    image: nutriledger:latest
+    image: mynutritionpal:latest
     restart: unless-stopped
     env_file: .env
     environment:
-      NUTRILEDGER_DATABASE: /data/nutriledger.db
-      NUTRILEDGER_BIND: 0.0.0.0:8080
+      MYNUTRITIONPAL_DATABASE: /data/mynutritionpal.db
+      MYNUTRITIONPAL_BIND: 0.0.0.0:8080
     ports:
       # Only reachable from this host; point your proxy or tunnel at http://127.0.0.1:8080.
       - "127.0.0.1:8080:8080"
     volumes:
-      - nutriledger-data:/data
+      - mynutritionpal-data:/data
 
 volumes:
-  nutriledger-data:
+  mynutritionpal-data:

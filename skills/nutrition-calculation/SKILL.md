@@ -22,7 +22,7 @@ Do **not** apply it when the numbers are exact:
 
 - a label, manufacturer page, or barcode match for the exact product and size;
 - an official database entry for the exact food (USDA FDC, CNF, Open Food Facts product);
-- a NutriLedger recipe built from library ingredients with weighed amounts;
+- a MyNutritionPal recipe built from library ingredients with weighed amounts;
 - a food already in the user's library (it was already margined, or it is exact).
 
 If you are unsure whether data is exact, treat it as an estimate.
@@ -40,7 +40,7 @@ If you are unsure whether data is exact, treat it as an estimate.
    "at least 140 g protein" are not reported as met when they were not.
 4. Keep the macros consistent. After the margin, energy should still be roughly
    4 × protein + 4 × carbohydrate + 9 × fat. Because protein is not inflated, the extra energy comes
-   from fat and carbohydrate. Check that NutriLedger's plausibility warnings stay quiet.
+   from fat and carbohydrate. Check that MyNutritionPal's plausibility warnings stay quiet.
 5. Use a larger margin (15–25 %) only for high-uncertainty, high-fat restaurant food (fried food,
    creamy sauces, desserts). Never use a smaller margin than 10 % when estimating.
 6. Record what you did:

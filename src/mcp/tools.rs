@@ -12,7 +12,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{NutriLedgerMcp, actor_from};
+use super::{MyNutritionPalMcp, actor_from};
 use crate::{
     auth::scopes::Scope,
     domain::food::Food,
@@ -327,7 +327,7 @@ fn json_format() -> String {
 /// Import request.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct ImportArgs {
-    /// `json` (a NutriLedger export), `diary_csv` or `body_csv`.
+    /// `json` (a MyNutritionPal export), `diary_csv` or `body_csv`.
     pub(crate) format: String,
     /// The file contents.
     pub(crate) data: String,
@@ -337,7 +337,7 @@ pub(crate) struct ImportArgs {
 }
 
 #[tool_router(router = tools, vis = "pub(super)")]
-impl NutriLedgerMcp {
+impl MyNutritionPalMcp {
     // ---- Food library -------------------------------------------------------------------------
 
     #[tool(
@@ -1121,7 +1121,7 @@ against goals, goal adherence, weight change, and per-day (up to 31 days) or wee
     }
 
     #[tool(
-        description = "Import data (`json` NutriLedger export, `diary_csv`, `body_csv`). Returns a preview and confirmation_token first.",
+        description = "Import data (`json` MyNutritionPal export, `diary_csv`, `body_csv`). Returns a preview and confirmation_token first.",
         annotations(destructive_hint = false, open_world_hint = false)
     )]
     async fn import_data(

@@ -24,7 +24,7 @@ use crate::{
     Ledger, api,
     auth::oauth,
     error::{Error, Result},
-    mcp::{self, NutriLedgerMcp},
+    mcp::{self, MyNutritionPalMcp},
 };
 
 const MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
@@ -46,7 +46,7 @@ pub fn app(ledger: Arc<Ledger>, shutdown: CancellationToken) -> Result<Router> {
     let mcp_ledger = Arc::clone(&ledger);
     let mcp_service = StreamableHttpService::new(
         move || {
-            Ok(NutriLedgerMcp::new(
+            Ok(MyNutritionPalMcp::new(
                 Arc::clone(&mcp_ledger),
                 Arc::clone(&skills),
             ))
@@ -110,12 +110,12 @@ async fn require_bearer(
 async fn index(State(ledger): State<Arc<Ledger>>) -> impl IntoResponse {
     let base = ledger.config().base_url();
     Json(json!({
-        "name": "NutriLedger",
+        "name": "MyNutritionPal",
         "version": env!("CARGO_PKG_VERSION"),
         "mcp": format!("{base}/mcp"),
         "api": format!("{base}/api/v1"),
         "oauth_metadata": format!("{base}/.well-known/oauth-authorization-server"),
-        "docs": "https://github.com/ashwnn/nutriledger",
+        "docs": "https://github.com/ashwnn/mynutritionpal",
     }))
 }
 
@@ -139,14 +139,14 @@ pub async fn serve(ledger: Arc<Ledger>) -> Result<()> {
     tracing::info!(
         bind = %ledger.config().bind,
         public_url = ledger.config().base_url(),
-        "NutriLedger listening"
+        "MyNutritionPal listening"
     );
     if crate::db::get_setting(ledger.pool(), "owner_password_hash")
         .await?
         .is_none()
     {
         tracing::warn!(
-            "no owner password set: OAuth (remote MCP clients) is unavailable until NUTRILEDGER_OWNER_PASSWORD is set"
+            "no owner password set: OAuth (remote MCP clients) is unavailable until MYNUTRITIONPAL_OWNER_PASSWORD is set"
         );
     }
     let signal = shutdown.clone();
