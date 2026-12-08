@@ -15,8 +15,9 @@ services:
       MYNUTRITIONPAL_DATABASE: /data/mynutritionpal.db
       MYNUTRITIONPAL_BIND: 0.0.0.0:8080
     ports:
-      # Publish on all IPv4 host interfaces; containers on apps can use http://mynutritionpal:8080.
-      - "0.0.0.0:9933:8080"
+      # Published on all host interfaces, so anyone on your LAN can reach it over plain HTTP.
+      # Containers on apps can reach it at http://mynutritionpal:8080.
+      - "0.0.0.0:${MYNUTRITIONPAL_PORT:-9933}:8080"
     volumes:
       - ./data:/data
 
