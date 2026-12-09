@@ -46,10 +46,8 @@ docker compose up -d
 The container is named `mynutritionpal`, joins the external `apps` network and stores its database in `./data` on the
 host. The directory must be writable by container UID `10001`.
 
-The published port is `MYNUTRITIONPAL_PORT` in `.env` (default 9933) on all IPv4 interfaces. TLS is not included.
-Restrict direct access with firewall rules as appropriate. Point a host-based reverse proxy or tunnel at
-`http://127.0.0.1:${MYNUTRITIONPAL_PORT}`,
-or a proxy or tunnel container on `apps` at `http://mynutritionpal:8080`. Set
+No host port is published, so the service is not directly reachable from localhost or the LAN. TLS is not included.
+Point a reverse proxy or tunnel container on `apps` at `http://mynutritionpal:8080`. Set
 `MYNUTRITIONPAL_PUBLIC_URL` to the public `https://` URL. The MCP endpoint is then available at `<public URL>/mcp`.
 
 ### Connect an assistant
@@ -84,7 +82,7 @@ Every setting can be given as an environment variable or as a matching `--flag` 
 | Variable | Default | Purpose |
 |---|---|---|
 | `MYNUTRITIONPAL_DATABASE` | `data/mynutritionpal.db` | SQLite file |
-| `MYNUTRITIONPAL_BIND` | `127.0.0.1:8080` | Listen address |
+| `MYNUTRITIONPAL_BIND` | `127.0.0.1:8080` | Advanced: socket address the process listens on when running outside Docker. The Docker image uses `0.0.0.0:8080` internally so other containers can reach it. |
 | `MYNUTRITIONPAL_PUBLIC_URL` | `http://localhost:8080` | External URL, used for OAuth metadata and host checks |
 | `MYNUTRITIONPAL_TIMEZONE` | `UTC` | IANA zone that decides what "today" means |
 | `MYNUTRITIONPAL_DV_REFERENCE` | `us-fda-2016` | `us-fda-2016` or `ca-hc-2016` |
