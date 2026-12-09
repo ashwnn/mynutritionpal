@@ -487,6 +487,14 @@ button.secondary{{background:#fff;color:#1d2433;border-color:#b8c0cc;margin-left
     )
 }
 
+fn redirect_csp_source(uri: &str) -> Option<String> {
+    let url = url::Url::parse(uri).ok()?;
+    match url.scheme() {
+        "http" | "https" => Some(url.origin().ascii_serialization()),
+        scheme => Some(format!("{scheme}:")),
+    }
+}
+
 fn consent_page(p: &AuthorizeParams, v: &ValidRequest, sig: &str, error: Option<&str>) -> Response {
     let scopes: String = v
         .scopes
@@ -530,9 +538,17 @@ fn consent_page(p: &AuthorizeParams, v: &ValidRequest, sig: &str, error: Option<
         h7 = hidden("state", p.state.as_deref()),
         h8 = hidden("resource", p.resource.as_deref()),
     );
+    let redirect_source = redirect_csp_source(&v.redirect_uri)
+        .map(|source| format!(" {source}"))
+        .unwrap_or_default();
     (
         [(header::CACHE_CONTROL, "no-store"), (header::X_FRAME_OPTIONS, "DENY")],
-        [(header::HeaderName::from_static("content-security-policy"), "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")],
+        [(
+            header::HeaderName::from_static("content-security-policy"),
+            format!(
+                "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'{redirect_source}; frame-ancestors 'none'"
+            ),
+        )],
         Html(page("Authorize access", &body)),
     )
         .into_response()
@@ -1118,6 +1134,49 @@ mod tests {
             "https://a.example/cb",
             "https://a.example/cb2"
         ));
+    }
+
+    #[test]
+    fn redirect_csp_sources() {
+        assert_eq!(
+            redirect_csp_source("https://chatgpt.com/connector_platform_oauth_redirect"),
+            Some("https://chatgpt.com".into())
+        );
+        assert_eq!(
+            redirect_csp_source("http://127.0.0.1:5555/callback"),
+            Some("http://127.0.0.1:5555".into())
+        );
+        assert_eq!(
+            redirect_csp_source("cursor://anysphere.cursor-mcp/oauth/callback"),
+            Some("cursor:".into())
+        );
+    }
+
+    #[test]
+    fn consent_csp_includes_redirect_origin() {
+        let p = AuthorizeParams {
+            response_type: "code".into(),
+            client_id: "client".into(),
+            redirect_uri: Some("https://chatgpt.com/connector_platform_oauth_redirect".into()),
+            code_challenge: "a".repeat(43),
+            code_challenge_method: Some("S256".into()),
+            scope: None,
+            state: None,
+            resource: None,
+        };
+        let v = ValidRequest {
+            client_name: "ChatGPT".into(),
+            redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect".into(),
+            scopes: ScopeSet::parse("read").unwrap(),
+        };
+        let response = consent_page(&p, &v, "signature", None);
+        let csp = response.headers()["content-security-policy"]
+            .to_str()
+            .unwrap();
+        assert!(
+            csp.contains("form-action 'self' https://chatgpt.com;"),
+            "{csp}"
+        );
     }
 
     #[test]
