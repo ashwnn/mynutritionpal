@@ -120,6 +120,8 @@ down to `2024-11-05`. It provides:
   - `nutrition-tracking`: the main workflow for researching, logging and reviewing food.
   - `nutrition-calculation`: when the exact product isn't known, log calories and the nutrients you limit about 10 %
     above the best estimate, so a calorie goal reported as met really was met. Protein and fibre are not inflated.
+  - `nutrition-presentation`: show meal cards, macro progress and trends using the client's native visuals when
+    available, or use concise Markdown tables.
 - **Other resources:** `mynutritionpal://nutrients`, `mynutritionpal://diary/today` and `mynutritionpal://goals/current`.
 - **Progress tools:** `today_progress` shows today's goals and calorie intake. `intake_history` covers `24h`, `7d`,
   `30d`, `90d` or `all`.

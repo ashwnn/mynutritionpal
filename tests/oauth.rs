@@ -14,6 +14,9 @@ use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
 
+#[path = "support/mcp.rs"]
+mod mcp;
+
 const REDIRECT: &str = "http://127.0.0.1:9999/cb";
 const RESOURCE: &str = "http://localhost:8080/mcp";
 const PASSWORD: &str = "correct horse battery staple";

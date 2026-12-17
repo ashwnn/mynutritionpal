@@ -258,8 +258,8 @@ pub(crate) struct HistoryArgs {
 /// Summary request.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct SummaryArgs {
-    /// `day`, `week` (Monday–Sunday) or `month`.
-    #[serde(default)]
+    /// `day`, `week` (Monday–Sunday, default) or `month`.
+    #[serde(default = "default_summary_period")]
     pub(crate) period: Period,
     /// Any date inside the period (default today).
     #[serde(default)]
@@ -270,6 +270,10 @@ pub(crate) struct SummaryArgs {
     /// Explicit end date (with `from`).
     #[serde(default)]
     pub(crate) to: Option<String>,
+}
+
+fn default_summary_period() -> Period {
+    Period::Week
 }
 
 /// Trend request.
@@ -908,7 +912,7 @@ impl MyNutritionPalMcp {
     }
 
     #[tool(
-        description = "All goal versions, oldest first.",
+        description = "All goal versions, newest first.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn goal_history(
@@ -970,7 +974,7 @@ against goals, goal adherence, weight change, and per-day (up to 31 days) or wee
     }
 
     #[tool(
-        description = "Weekly, monthly or custom-range summary: per-day rows, averages over logged days, goal adherence and weight trend.",
+        description = "Daily, weekly, monthly or custom-range summary: per-day rows, averages over logged days, goal adherence and weight trend.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn period_summary(
@@ -984,14 +988,7 @@ against goals, goal adherence, weight change, and per-day (up to 31 days) or wee
                 .date_range(a.from.as_deref(), a.to.as_deref(), 7)?
         } else {
             let date = self.ledger.resolve_date(a.date.as_deref())?;
-            crate::service::period_range(
-                if a.period == Period::Day {
-                    Period::Week
-                } else {
-                    a.period
-                },
-                date,
-            )
+            crate::service::period_range(a.period, date)
         };
         Ok(Json(self.ledger.period_summary(&actor, from, to).await?))
     }
