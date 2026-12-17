@@ -144,6 +144,14 @@ impl ScopeSet {
         Self(self.0.intersection(&other.0).copied().collect())
     }
 
+    pub(crate) fn set(&mut self, scope: Scope, included: bool) {
+        if included {
+            self.0.insert(scope);
+        } else {
+            self.0.remove(&scope);
+        }
+    }
+
     /// Whether the set is empty.
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()

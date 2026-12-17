@@ -332,7 +332,7 @@ struct AuthorizeParams {
 struct ValidRequest {
     client_name: String,
     redirect_uri: String,
-    scopes: ScopeSet,
+    offered_scopes: ScopeSet,
 }
 
 fn error_page(issuer: &str, message: &str) -> Response {
@@ -444,7 +444,7 @@ async fn validate(
             issuer,
         ));
     }
-    let scopes = match ScopeSet::parse(
+    let mut offered_scopes = match ScopeSet::parse(
         p.scope
             .as_deref()
             .filter(|s| !s.trim().is_empty())
@@ -461,10 +461,11 @@ async fn validate(
             ));
         }
     };
+    offered_scopes.set(Scope::Delete, true);
     Ok(ValidRequest {
         client_name,
         redirect_uri,
-        scopes,
+        offered_scopes,
     })
 }
 
@@ -522,7 +523,7 @@ fn consent_page(
     error: Option<&str>,
 ) -> Response {
     let scopes: String = v
-        .scopes
+        .offered_scopes
         .iter()
         .map(|s| {
             let checked = if s == Scope::Delete { "" } else { " checked" };
@@ -728,7 +729,16 @@ async fn authorize_submit(State(ledger): State<Arc<Ledger>>, body: axum::body::B
         Err(e) => return internal(e),
     }
     let chosen = match ScopeSet::parse(&form.grant_scope.join(" ")) {
-        Ok(s) => s.intersect(&v.scopes),
+        Ok(selected) => {
+            let mut chosen = selected.intersect(&v.offered_scopes);
+            chosen.set(
+                Scope::Delete,
+                form.grant_scope
+                    .iter()
+                    .any(|scope| scope == Scope::Delete.as_str()),
+            );
+            chosen
+        }
         Err(_) => ScopeSet::default(),
     };
     if chosen.is_empty() {
@@ -1202,7 +1212,7 @@ mod tests {
         let v = ValidRequest {
             client_name: "ChatGPT".into(),
             redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect".into(),
-            scopes: ScopeSet::parse("read").unwrap(),
+            offered_scopes: ScopeSet::parse("read delete").unwrap(),
         };
         let response = consent_page("https://nutrition.example", &p, &v, "signature", None);
         let csp = response.headers()["content-security-policy"]

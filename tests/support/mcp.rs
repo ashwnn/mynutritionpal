@@ -49,7 +49,7 @@ async fn access_token(app: &Router, client: &str, scopes: &str) -> String {
         .to_owned()
 }
 
-struct Mcp<'a> {
+pub(super) struct Mcp<'a> {
     app: &'a Router,
     token: String,
     session: String,
@@ -58,7 +58,7 @@ struct Mcp<'a> {
 }
 
 impl<'a> Mcp<'a> {
-    async fn connect(app: &'a Router, token: String) -> Self {
+    pub(super) async fn connect(app: &'a Router, token: String) -> Self {
         let mut mcp = Self {
             app,
             token,
@@ -134,7 +134,7 @@ impl<'a> Mcp<'a> {
         response["result"].clone()
     }
 
-    async fn tool(&self, name: &str, arguments: &Value) -> Result<Value, Value> {
+    pub(super) async fn tool(&self, name: &str, arguments: &Value) -> Result<Value, Value> {
         let result = self
             .result("tools/call", json!({"name": name, "arguments": arguments}))
             .await;

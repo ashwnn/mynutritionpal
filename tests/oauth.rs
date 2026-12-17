@@ -174,7 +174,8 @@ async fn authorization_code_flow_with_refresh_rotation() {
         .finish();
     let (status, _, html) = send(&app, get(&format!("/oauth/authorize?{query}"), None)).await;
     assert_eq!(status, StatusCode::OK, "{html}");
-    assert!(!html.contains("name=\"grant_scope\" value=\"delete\""));
+    assert!(html.contains("name=\"grant_scope\" value=\"delete\">"));
+    assert!(!html.contains("name=\"grant_scope\" value=\"data:export\""));
     assert_branding(&html);
     let invalid_query = query.replace(&client_id, "unknown-client");
     let (status, _, error_html) = send(
@@ -196,6 +197,7 @@ async fn authorization_code_flow_with_refresh_rotation() {
             pairs.push(("grant_scope".into(), s.into()));
         }
         pairs.push(("grant_scope".into(), "delete".into()));
+        pairs.push(("grant_scope".into(), "data:export".into()));
         let borrowed: Vec<(&str, &str)> = pairs
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
@@ -205,6 +207,7 @@ async fn authorization_code_flow_with_refresh_rotation() {
     let (_, location, page) = send(&app, submit("wrong password")).await;
     assert!(location.is_none(), "bad password must not redirect");
     assert!(page.contains("Incorrect owner password"));
+    assert!(page.contains("name=\"grant_scope\" value=\"delete\">"));
     let (status, location, body) = send(&app, submit(PASSWORD)).await;
     assert!(status.is_redirection(), "{status} {body}");
     let location = location.unwrap();
@@ -240,17 +243,44 @@ async fn authorization_code_flow_with_refresh_rotation() {
     let access = tokens["access_token"].as_str().unwrap().to_owned();
     let refresh = tokens["refresh_token"].as_str().unwrap().to_owned();
     assert!(access.starts_with("nla_") && refresh.starts_with("nlr_"));
-    assert!(
-        !tokens["scope"]
-            .as_str()
-            .unwrap()
-            .split_whitespace()
-            .any(|s| s == "delete")
+    assert_eq!(
+        tokens["scope"],
+        json!("foods:read diary:read diary:write delete")
     );
 
     let (status, _, me) = send(&app, get("/api/v1/me", Some(&access))).await;
     assert_eq!(status, StatusCode::OK, "{me}");
     assert!(!me.contains("foods:write"), "only granted scopes: {me}");
+
+    let mcp = mcp::Mcp::connect(&app, access.clone()).await;
+    let shake = json!({"name": "Protein shake", "nutrients": {"calories": 150}});
+    let first = mcp.tool("quick_add", &shake).await.unwrap();
+    let duplicate = mcp.tool("quick_add", &shake).await.unwrap();
+    assert_ne!(first["id"], duplicate["id"]);
+    let deleted = mcp
+        .tool("delete_diary_entry", &json!({"id": duplicate["id"]}))
+        .await
+        .unwrap();
+    assert_eq!(deleted["deleted"], true);
+    assert_eq!(deleted["id"], duplicate["id"]);
+    let duplicate_path = format!(
+        "/api/v1/diary/entries/{}",
+        duplicate["id"].as_str().unwrap()
+    );
+    let (status, _, _) = send(&app, get(&duplicate_path, Some(&access))).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let delete = Request::builder()
+        .method("DELETE")
+        .uri(format!(
+            "/api/v1/diary/entries/{}",
+            first["id"].as_str().unwrap()
+        ))
+        .header(header::AUTHORIZATION, format!("Bearer {access}"))
+        .body(Body::empty())
+        .unwrap();
+    let (status, _, body) = send(&app, delete).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
 
     let refresh_req = [
         ("grant_type", "refresh_token"),
@@ -262,6 +292,7 @@ async fn authorization_code_flow_with_refresh_rotation() {
     let rotated: Value = serde_json::from_str(&body).unwrap();
     let new_access = rotated["access_token"].as_str().unwrap().to_owned();
     assert_ne!(rotated["refresh_token"].as_str().unwrap(), refresh);
+    assert_eq!(rotated["scope"], tokens["scope"]);
 
     // Reusing the old refresh token revokes the whole grant.
     let (status, _, _) = send(&app, form("/oauth/token", &refresh_req)).await;
@@ -309,6 +340,7 @@ async fn mcp_oauth_offers_delete_and_requires_opt_in() {
     for (requested, approve_delete) in [
         (None, true),
         (Some(""), false),
+        (Some("read write"), false),
         (Some("read write delete"), true),
     ] {
         let mut params = vec![
@@ -345,6 +377,8 @@ async fn mcp_oauth_offers_delete_and_requires_opt_in() {
         ]);
         if approve_delete {
             pairs.push(("grant_scope", "delete"));
+        } else if requested == Some("read write") {
+            pairs.push(("grant_scope", "foods:write,delete"));
         }
         let (status, location, body) = send(&app, form("/oauth/authorize", &pairs)).await;
         assert!(status.is_redirection(), "{status} {body}");
