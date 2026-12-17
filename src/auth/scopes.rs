@@ -82,7 +82,9 @@ impl Scope {
             Self::Delete => "Delete records (destructive changes still need confirmation)",
             Self::Export => "Export all of your nutrition data",
             Self::Import => "Import nutrition data",
-            Self::Admin => "Manage tokens, connected clients, backups and the audit log",
+            Self::Admin => {
+                "Full access, including all permissions and management of tokens, connected clients, backups and the audit log"
+            }
         }
     }
 
@@ -144,12 +146,12 @@ impl ScopeSet {
         Self(self.0.intersection(&other.0).copied().collect())
     }
 
-    pub(crate) fn set(&mut self, scope: Scope, included: bool) {
-        if included {
-            self.0.insert(scope);
-        } else {
-            self.0.remove(&scope);
-        }
+    pub(crate) fn from_checkbox_values(values: &[String]) -> Option<Self> {
+        values
+            .iter()
+            .map(|value| Scope::parse_one(value))
+            .collect::<Option<_>>()
+            .map(Self)
     }
 
     /// Whether the set is empty.

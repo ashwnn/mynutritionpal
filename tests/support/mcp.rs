@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use mynutritionpal::auth::scopes::ScopeSet;
+
 use super::*;
 
 async fn access_token(app: &Router, client: &str, scopes: &str) -> String {
@@ -23,7 +25,8 @@ async fn access_token(app: &Router, client: &str, scopes: &str) -> String {
         .map(|(k, v)| (k.as_str(), v.as_str()))
         .collect();
     pairs.extend([("password", PASSWORD), ("decision", "approve")]);
-    pairs.extend(scopes.split_whitespace().map(|s| ("grant_scope", s)));
+    let selected = ScopeSet::parse(scopes).unwrap();
+    pairs.extend(selected.iter().map(|s| ("grant_scope", s.as_str())));
     let (status, location, body) = send(app, form("/oauth/authorize", &pairs)).await;
     assert!(status.is_redirection(), "{status} {body}");
     let code = query_param(&location.unwrap(), "code").unwrap();

@@ -21,6 +21,20 @@ const REDIRECT: &str = "http://127.0.0.1:9999/cb";
 const RESOURCE: &str = "http://localhost:8080/mcp";
 const PASSWORD: &str = "correct horse battery staple";
 const VERIFIER: &str = "a-very-long-pkce-code-verifier-0123456789-abcdefghijklmnop";
+const SCOPES: [&str; 12] = [
+    "foods:read",
+    "foods:write",
+    "diary:read",
+    "diary:write",
+    "goals:read",
+    "goals:write",
+    "body:read",
+    "body:write",
+    "delete",
+    "data:export",
+    "data:import",
+    "admin",
+];
 
 async fn send(app: &Router, req: Request<Body>) -> (StatusCode, Option<String>, String) {
     let resp = app.clone().oneshot(req).await.unwrap();
@@ -89,6 +103,15 @@ fn query_param(location: &str, key: &str) -> Option<String> {
         .query_pairs()
         .find(|(k, _)| k == key)
         .map(|(_, v)| v.into_owned())
+}
+
+fn scope_choices(html: &str) -> impl Iterator<Item = (&str, bool)> {
+    html.split("name=\"grant_scope\" value=\"")
+        .skip(1)
+        .map(|raw| {
+            let (scope, rest) = raw.split_once('"').unwrap();
+            (scope, rest.starts_with(" checked>"))
+        })
 }
 
 async fn register(app: &Router) -> Value {
@@ -175,7 +198,7 @@ async fn authorization_code_flow_with_refresh_rotation() {
     let (status, _, html) = send(&app, get(&format!("/oauth/authorize?{query}"), None)).await;
     assert_eq!(status, StatusCode::OK, "{html}");
     assert!(html.contains("name=\"grant_scope\" value=\"delete\">"));
-    assert!(!html.contains("name=\"grant_scope\" value=\"data:export\""));
+    assert!(html.contains("name=\"grant_scope\" value=\"data:export\">"));
     assert_branding(&html);
     let invalid_query = query.replace(&client_id, "unknown-client");
     let (status, _, error_html) = send(
@@ -245,7 +268,7 @@ async fn authorization_code_flow_with_refresh_rotation() {
     assert!(access.starts_with("nla_") && refresh.starts_with("nlr_"));
     assert_eq!(
         tokens["scope"],
-        json!("foods:read diary:read diary:write delete")
+        json!("foods:read diary:read diary:write delete data:export")
     );
 
     let (status, _, me) = send(&app, get("/api/v1/me", Some(&access))).await;
@@ -318,6 +341,8 @@ async fn mcp_oauth_offers_delete_and_requires_opt_in() {
         challenge.contains("scope=\"read write delete\""),
         "{challenge}"
     );
+    let mut advertised = SCOPES.to_vec();
+    advertised.extend(["read", "write"]);
     for path in [
         "/.well-known/oauth-protected-resource/mcp",
         "/.well-known/oauth-authorization-server",
@@ -325,12 +350,7 @@ async fn mcp_oauth_offers_delete_and_requires_opt_in() {
         let (status, _, body) = send(&app, get(path, None)).await;
         assert_eq!(status, StatusCode::OK);
         let meta: Value = serde_json::from_str(&body).unwrap();
-        assert!(
-            meta["scopes_supported"]
-                .as_array()
-                .unwrap()
-                .contains(&json!("delete"))
-        );
+        assert_eq!(meta["scopes_supported"], json!(advertised));
     }
     let registration = register(&app).await;
     assert_eq!(registration["scope"], json!("read write delete"));
@@ -341,7 +361,8 @@ async fn mcp_oauth_offers_delete_and_requires_opt_in() {
         (None, true),
         (Some(""), false),
         (Some("read write"), false),
-        (Some("read write delete"), true),
+        (Some("foods:write delete"), true),
+        (Some("admin"), false),
     ] {
         let mut params = vec![
             ("response_type", "code"),
@@ -363,6 +384,25 @@ async fn mcp_oauth_offers_delete_and_requires_opt_in() {
             html.contains("name=\"grant_scope\" value=\"delete\">"),
             "{html}"
         );
+        assert_eq!(
+            scope_choices(&html)
+                .map(|(name, _)| name)
+                .collect::<Vec<_>>(),
+            SCOPES
+        );
+        let checked: Vec<_> = scope_choices(&html)
+            .filter_map(|(name, checked)| checked.then_some(name))
+            .collect();
+        let expected_checked = match requested {
+            Some("admin") => &["admin"][..],
+            Some("foods:write delete") => &["foods:write"][..],
+            _ => &SCOPES[..8],
+        };
+        assert_eq!(checked, expected_checked);
+        if requested == Some("admin") {
+            assert!(html.contains("Full access, including all permissions"));
+            continue;
+        }
         assert!(html.contains("name=\"grant_scope\" value=\"foods:write\" checked>"));
 
         let fields = hidden_fields(&html);
@@ -370,15 +410,29 @@ async fn mcp_oauth_offers_delete_and_requires_opt_in() {
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
             .collect();
-        pairs.extend([
-            ("password", PASSWORD),
-            ("decision", "approve"),
-            ("grant_scope", "foods:write"),
-        ]);
-        if approve_delete {
-            pairs.push(("grant_scope", "delete"));
-        } else if requested == Some("read write") {
-            pairs.push(("grant_scope", "foods:write,delete"));
+        pairs.extend([("password", PASSWORD), ("decision", "approve")]);
+        if requested == Some("read write") {
+            let (status, location, body) = send(&app, form("/oauth/authorize", &pairs)).await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+            assert!(location.is_none() && body.contains("Select at least one permission."));
+            pairs.extend([
+                ("grant_scope", "foods:write"),
+                ("grant_scope", "foods:write,delete"),
+                ("grant_scope", "all"),
+            ]);
+            let (status, location, body) = send(&app, form("/oauth/authorize", &pairs)).await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+            assert!(location.is_none() && body.contains("Unknown permission selected."));
+            continue;
+        }
+        let approve_all = requested == Some("foods:write delete");
+        if approve_all {
+            pairs.extend(SCOPES.map(|scope| ("grant_scope", scope)));
+        } else {
+            pairs.push(("grant_scope", "foods:write"));
+            if approve_delete {
+                pairs.push(("grant_scope", "delete"));
+            }
         }
         let (status, location, body) = send(&app, form("/oauth/authorize", &pairs)).await;
         assert!(status.is_redirection(), "{status} {body}");
@@ -394,12 +448,27 @@ async fn mcp_oauth_offers_delete_and_requires_opt_in() {
         let (status, _, body) = send(&app, form("/oauth/token", &exchange)).await;
         assert_eq!(status, StatusCode::OK, "{body}");
         let tokens: Value = serde_json::from_str(&body).unwrap();
-        let (expected_scope, expected_status) = if approve_delete {
-            ("foods:write delete", StatusCode::NOT_FOUND)
+        let (expected_scope, expected_status) = if approve_all {
+            (SCOPES.join(" "), StatusCode::NOT_FOUND)
+        } else if approve_delete {
+            ("foods:write delete".to_owned(), StatusCode::NOT_FOUND)
         } else {
-            ("foods:write", StatusCode::FORBIDDEN)
+            ("foods:write".to_owned(), StatusCode::FORBIDDEN)
         };
         assert_eq!(tokens["scope"], json!(expected_scope));
+        if approve_all {
+            let refresh = [
+                ("grant_type", "refresh_token"),
+                ("refresh_token", tokens["refresh_token"].as_str().unwrap()),
+                ("client_id", client_id),
+            ];
+            let (status, _, body) = send(&app, form("/oauth/token", &refresh)).await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+            assert_eq!(
+                serde_json::from_str::<Value>(&body).unwrap()["scope"],
+                tokens["scope"]
+            );
+        }
 
         // A nonexistent record is reached only after the scope checks pass.
         let delete = Request::builder()

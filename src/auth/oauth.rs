@@ -332,7 +332,7 @@ struct AuthorizeParams {
 struct ValidRequest {
     client_name: String,
     redirect_uri: String,
-    offered_scopes: ScopeSet,
+    requested_scopes: ScopeSet,
 }
 
 fn error_page(issuer: &str, message: &str) -> Response {
@@ -444,7 +444,7 @@ async fn validate(
             issuer,
         ));
     }
-    let mut offered_scopes = match ScopeSet::parse(
+    let requested_scopes = match ScopeSet::parse(
         p.scope
             .as_deref()
             .filter(|s| !s.trim().is_empty())
@@ -461,11 +461,10 @@ async fn validate(
             ));
         }
     };
-    offered_scopes.set(Scope::Delete, true);
     Ok(ValidRequest {
         client_name,
         redirect_uri,
-        offered_scopes,
+        requested_scopes,
     })
 }
 
@@ -522,11 +521,14 @@ fn consent_page(
     sig: &str,
     error: Option<&str>,
 ) -> Response {
-    let scopes: String = v
-        .offered_scopes
-        .iter()
+    let scopes: String = Scope::ALL
+        .into_iter()
         .map(|s| {
-            let checked = if s == Scope::Delete { "" } else { " checked" };
+            let checked = if s != Scope::Delete && v.requested_scopes.iter().any(|req| req == s) {
+                " checked"
+            } else {
+                ""
+            };
             format!(
                 "<label class=\"scope\"><input type=\"checkbox\" name=\"grant_scope\" value=\"{0}\"{checked}> <code>{0}</code><br><small>{1}</small></label>",
                 s.as_str(),
@@ -728,18 +730,14 @@ async fn authorize_submit(State(ledger): State<Arc<Ledger>>, body: axum::body::B
         }
         Err(e) => return internal(e),
     }
-    let chosen = match ScopeSet::parse(&form.grant_scope.join(" ")) {
-        Ok(selected) => {
-            let mut chosen = selected.intersect(&v.offered_scopes);
-            chosen.set(
-                Scope::Delete,
-                form.grant_scope
-                    .iter()
-                    .any(|scope| scope == Scope::Delete.as_str()),
-            );
-            chosen
-        }
-        Err(_) => ScopeSet::default(),
+    let Some(chosen) = ScopeSet::from_checkbox_values(&form.grant_scope) else {
+        return consent_page(
+            issuer,
+            p,
+            &v,
+            &form.request_sig,
+            Some("Unknown permission selected."),
+        );
     };
     if chosen.is_empty() {
         return consent_page(
@@ -1212,7 +1210,7 @@ mod tests {
         let v = ValidRequest {
             client_name: "ChatGPT".into(),
             redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect".into(),
-            offered_scopes: ScopeSet::parse("read delete").unwrap(),
+            requested_scopes: ScopeSet::parse("read delete").unwrap(),
         };
         let response = consent_page("https://nutrition.example", &p, &v, "signature", None);
         let csp = response.headers()["content-security-policy"]
