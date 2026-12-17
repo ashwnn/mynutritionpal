@@ -17,6 +17,7 @@ use tower::ServiceExt;
 const REDIRECT: &str = "http://127.0.0.1:9999/cb";
 const RESOURCE: &str = "http://localhost:8080/mcp";
 const PASSWORD: &str = "correct horse battery staple";
+const VERIFIER: &str = "a-very-long-pkce-code-verifier-0123456789-abcdefghijklmnop";
 
 async fn send(app: &Router, req: Request<Body>) -> (StatusCode, Option<String>, String) {
     let resp = app.clone().oneshot(req).await.unwrap();
@@ -87,6 +88,21 @@ fn query_param(location: &str, key: &str) -> Option<String> {
         .map(|(_, v)| v.into_owned())
 }
 
+async fn register(app: &Router) -> Value {
+    let reg = Request::builder()
+        .method("POST")
+        .uri("/oauth/register")
+        .header(header::HOST, "localhost")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({ "client_name": "Test", "redirect_uris": [REDIRECT] }).to_string(),
+        ))
+        .unwrap();
+    let (status, _, body) = send(app, reg).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    serde_json::from_str(&body).unwrap()
+}
+
 #[tokio::test]
 async fn authorization_code_flow_with_refresh_rotation() {
     let dir = tempfile::tempdir().unwrap();
@@ -101,23 +117,9 @@ async fn authorization_code_flow_with_refresh_rotation() {
     let meta: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(meta["resource"], json!(RESOURCE));
 
-    let reg = Request::builder()
-        .method("POST")
-        .uri("/oauth/register")
-        .header(header::HOST, "localhost")
-        .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(
-            json!({ "client_name": "Test", "redirect_uris": [REDIRECT] }).to_string(),
-        ))
-        .unwrap();
-    let (status, _, body) = send(&app, reg).await;
-    assert_eq!(status, StatusCode::CREATED, "{body}");
-    let client_id = serde_json::from_str::<Value>(&body).unwrap()["client_id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-
-    let verifier = "a-very-long-pkce-code-verifier-0123456789-abcdefghijklmnop";
+    let registration = register(&app).await;
+    let client_id = registration["client_id"].as_str().unwrap().to_owned();
+    let verifier = VERIFIER;
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
     let query = url::form_urlencoded::Serializer::new(String::new())
         .extend_pairs([
@@ -133,6 +135,7 @@ async fn authorization_code_flow_with_refresh_rotation() {
         .finish();
     let (status, _, html) = send(&app, get(&format!("/oauth/authorize?{query}"), None)).await;
     assert_eq!(status, StatusCode::OK, "{html}");
+    assert!(!html.contains("name=\"grant_scope\" value=\"delete\""));
     let fields = hidden_fields(&html);
     assert!(!fields.is_empty());
 
@@ -143,6 +146,7 @@ async fn authorization_code_flow_with_refresh_rotation() {
         for s in ["foods:read", "diary:read", "diary:write"] {
             pairs.push(("grant_scope".into(), s.into()));
         }
+        pairs.push(("grant_scope".into(), "delete".into()));
         let borrowed: Vec<(&str, &str)> = pairs
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
@@ -187,6 +191,13 @@ async fn authorization_code_flow_with_refresh_rotation() {
     let access = tokens["access_token"].as_str().unwrap().to_owned();
     let refresh = tokens["refresh_token"].as_str().unwrap().to_owned();
     assert!(access.starts_with("nla_") && refresh.starts_with("nlr_"));
+    assert!(
+        !tokens["scope"]
+            .as_str()
+            .unwrap()
+            .split_whitespace()
+            .any(|s| s == "delete")
+    );
 
     let (status, _, me) = send(&app, get("/api/v1/me", Some(&access))).await;
     assert_eq!(status, StatusCode::OK, "{me}");
@@ -208,4 +219,122 @@ async fn authorization_code_flow_with_refresh_rotation() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     let (status, _, _) = send(&app, get("/api/v1/me", Some(&new_access))).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn mcp_oauth_offers_delete_and_requires_opt_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = Ledger::open(Config::for_tests(dir.path().join("t.db")))
+        .await
+        .unwrap();
+    let app = mynutritionpal::server::app(ledger, CancellationToken::new()).unwrap();
+
+    let response = app.clone().oneshot(get("/mcp", None)).await.unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let challenge = response.headers()[header::WWW_AUTHENTICATE]
+        .to_str()
+        .unwrap();
+    assert!(
+        challenge.contains("scope=\"read write delete\""),
+        "{challenge}"
+    );
+    for path in [
+        "/.well-known/oauth-protected-resource/mcp",
+        "/.well-known/oauth-authorization-server",
+    ] {
+        let (status, _, body) = send(&app, get(path, None)).await;
+        assert_eq!(status, StatusCode::OK);
+        let meta: Value = serde_json::from_str(&body).unwrap();
+        assert!(
+            meta["scopes_supported"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("delete"))
+        );
+    }
+    let registration = register(&app).await;
+    assert_eq!(registration["scope"], json!("read write delete"));
+    let client_id = registration["client_id"].as_str().unwrap();
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(VERIFIER.as_bytes()));
+
+    for (requested, approve_delete) in [
+        (None, true),
+        (Some(""), false),
+        (Some("read write delete"), true),
+    ] {
+        let mut params = vec![
+            ("response_type", "code"),
+            ("client_id", client_id),
+            ("redirect_uri", REDIRECT),
+            ("code_challenge", &challenge),
+            ("code_challenge_method", "S256"),
+            ("resource", RESOURCE),
+        ];
+        if let Some(scope) = requested {
+            params.push(("scope", scope));
+        }
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(params)
+            .finish();
+        let (status, _, html) = send(&app, get(&format!("/oauth/authorize?{query}"), None)).await;
+        assert_eq!(status, StatusCode::OK, "{html}");
+        assert!(
+            html.contains("name=\"grant_scope\" value=\"delete\">"),
+            "{html}"
+        );
+        assert!(html.contains("name=\"grant_scope\" value=\"foods:write\" checked>"));
+
+        let fields = hidden_fields(&html);
+        let mut pairs: Vec<_> = fields
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
+        pairs.extend([
+            ("password", PASSWORD),
+            ("decision", "approve"),
+            ("grant_scope", "foods:write"),
+        ]);
+        if approve_delete {
+            pairs.push(("grant_scope", "delete"));
+        }
+        let (status, location, body) = send(&app, form("/oauth/authorize", &pairs)).await;
+        assert!(status.is_redirection(), "{status} {body}");
+        let code = query_param(&location.unwrap(), "code").unwrap();
+        let exchange = [
+            ("grant_type", "authorization_code"),
+            ("code", code.as_str()),
+            ("redirect_uri", REDIRECT),
+            ("client_id", client_id),
+            ("code_verifier", VERIFIER),
+            ("resource", RESOURCE),
+        ];
+        let (status, _, body) = send(&app, form("/oauth/token", &exchange)).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let tokens: Value = serde_json::from_str(&body).unwrap();
+        let (expected_scope, expected_status) = if approve_delete {
+            ("foods:write delete", StatusCode::NOT_FOUND)
+        } else {
+            ("foods:write", StatusCode::FORBIDDEN)
+        };
+        assert_eq!(tokens["scope"], json!(expected_scope));
+
+        // A nonexistent record is reached only after the scope checks pass.
+        let delete = Request::builder()
+            .method("DELETE")
+            .uri("/api/v1/foods/missing")
+            .header(
+                header::AUTHORIZATION,
+                format!("Bearer {}", tokens["access_token"].as_str().unwrap()),
+            )
+            .body(Body::empty())
+            .unwrap();
+        let (status, _, body) = send(&app, delete).await;
+        assert_eq!(status, expected_status, "{body}");
+        if !approve_delete {
+            assert_eq!(
+                serde_json::from_str::<Value>(&body).unwrap()["error"],
+                json!("insufficient_scope")
+            );
+        }
+    }
 }

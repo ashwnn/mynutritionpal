@@ -54,7 +54,8 @@ Point a reverse proxy or tunnel container on `apps` at `http://mynutritionpal:80
 
 - **Clients that support OAuth** (Claude, ChatGPT connectors, MCP Inspector): add `https://<your-domain>/mcp` as a remote
   MCP server. The client registers itself and opens a consent page. Choose the scopes to grant and enter the owner
-  password.
+  password. To allow delete actions, select the unchecked `delete` permission and keep the relevant write permission.
+  If you already connected without `delete`, reconnect and approve it; existing tokens keep their original permissions.
 - **Clients that use a static bearer token:** create a personal token and paste it into the client.
 
   ```sh

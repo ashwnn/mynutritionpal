@@ -91,8 +91,8 @@ impl Scope {
     }
 }
 
-/// Default scopes granted to assistants when none are requested.
-pub const DEFAULT_ASSISTANT_SCOPES: &str = "read write";
+/// Default scopes offered to assistants when none are requested.
+pub const DEFAULT_ASSISTANT_SCOPES: &str = "read write delete";
 
 /// A set of scopes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

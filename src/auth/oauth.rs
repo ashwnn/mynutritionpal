@@ -500,8 +500,9 @@ fn consent_page(p: &AuthorizeParams, v: &ValidRequest, sig: &str, error: Option<
         .scopes
         .iter()
         .map(|s| {
+            let checked = if s == Scope::Delete { "" } else { " checked" };
             format!(
-                "<label class=\"scope\"><input type=\"checkbox\" name=\"grant_scope\" value=\"{0}\" checked> <code>{0}</code><br><small>{1}</small></label>",
+                "<label class=\"scope\"><input type=\"checkbox\" name=\"grant_scope\" value=\"{0}\"{checked}> <code>{0}</code><br><small>{1}</small></label>",
                 s.as_str(),
                 escape(s.description())
             )
