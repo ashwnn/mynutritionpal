@@ -3,6 +3,7 @@
 
 pub mod api;
 pub mod auth;
+mod branding;
 pub mod config;
 pub mod db;
 pub mod domain;

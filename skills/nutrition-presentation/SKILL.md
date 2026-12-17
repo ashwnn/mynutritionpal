@@ -10,6 +10,9 @@ Intelligent UI or Gemini A2UI). Use only capabilities the client actually expose
 supplies the data, not a renderer. If the client can't render visuals or the user requests plain
 text, use a concise Markdown table with the same values and caveats.
 
+When the client supports custom styling, use MyNutritionPal blue (`#0C69E6`) and emerald green
+(`#10B47B`) as accents for cards and charts.
+
 - **Meal card:** Show the meal and portion, calories (kcal), protein, carbohydrates and fat (g).
   For multiple foods, add a compact per-food breakdown and a meal total.
 - **Daily dashboard:** Lead with calories and macro totals. For each configured target, show

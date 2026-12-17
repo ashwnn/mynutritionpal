@@ -107,6 +107,42 @@ async fn register(app: &Router) -> Value {
 }
 
 #[tokio::test]
+async fn branding_assets_are_public_pngs() {
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = Ledger::open(Config::for_tests(dir.path().join("t.db")))
+        .await
+        .unwrap();
+    let app = mynutritionpal::server::app(ledger, CancellationToken::new()).unwrap();
+
+    for path in ["/logo.png", "/favicon.ico"] {
+        let response = app.clone().oneshot(get(path, None)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "image/png");
+        assert_eq!(
+            response.headers()[header::CACHE_CONTROL],
+            "public, max-age=86400"
+        );
+        let bytes = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+        assert_eq!(bytes.as_ref(), include_bytes!("../assets/logo.png"));
+    }
+}
+
+fn assert_branding(html: &str) {
+    let description = "Self-hosted nutrition tracking: food library, diary, recipes, goals, body metrics and analytics";
+    for tag in [
+        r#"<link rel="icon" type="image/png" href="/logo.png">"#,
+        r##"<meta name="theme-color" content="#0C69E6">"##,
+        &format!(r#"<meta name="description" content="{description}">"#),
+        r#"<meta property="og:title" content="MyNutritionPal">"#,
+        &format!(r#"<meta property="og:description" content="{description}">"#),
+        r#"<meta property="og:image" content="http://localhost:8080/logo.png">"#,
+        r#"<img src="/logo.png" width="88" height="88" alt="MyNutritionPal">"#,
+    ] {
+        assert!(html.contains(tag), "missing {tag}");
+    }
+}
+
+#[tokio::test]
 async fn authorization_code_flow_with_refresh_rotation() {
     let dir = tempfile::tempdir().unwrap();
     let ledger = Ledger::open(Config::for_tests(dir.path().join("t.db")))
@@ -139,6 +175,16 @@ async fn authorization_code_flow_with_refresh_rotation() {
     let (status, _, html) = send(&app, get(&format!("/oauth/authorize?{query}"), None)).await;
     assert_eq!(status, StatusCode::OK, "{html}");
     assert!(!html.contains("name=\"grant_scope\" value=\"delete\""));
+    assert_branding(&html);
+    let invalid_query = query.replace(&client_id, "unknown-client");
+    let (status, _, error_html) = send(
+        &app,
+        get(&format!("/oauth/authorize?{invalid_query}"), None),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error_html}");
+    assert!(error_html.contains("Unknown client."));
+    assert_branding(&error_html);
     let fields = hidden_fields(&html);
     assert!(!fields.is_empty());
 

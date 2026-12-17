@@ -273,6 +273,12 @@ async fn every_mcp_tool_and_protocol_surface_with_oauth() {
 async fn protocol_catalogs(mcp: &Mcp<'_>, restricted: &Mcp<'_>) {
     let instructions = mcp.info["instructions"].as_str().unwrap();
     assert!(instructions.contains("client-native cards") && instructions.contains("Markdown"));
+    let icons = json!([{
+        "src": "http://localhost:8080/logo.png",
+        "mimeType": "image/png",
+        "sizes": ["410x410"],
+    }]);
+    assert_eq!(mcp.info["serverInfo"]["icons"], icons);
     assert_eq!(mcp.protocol, "2025-11-25");
     assert_eq!(mcp.result("ping", json!({})).await, json!({}));
     let stream = mcp.request("GET", None).await;
@@ -295,6 +301,10 @@ async fn protocol_catalogs(mcp: &Mcp<'_>, restricted: &Mcp<'_>) {
         .result("server/discover", json!({"_meta": meta}))
         .await;
     assert_eq!(discovery["instructions"], instructions);
+    assert_eq!(
+        discovery["_meta"]["io.modelcontextprotocol/serverInfo"]["icons"],
+        icons
+    );
     assert!(
         discovery["supportedVersions"]
             .as_array()
@@ -390,6 +400,7 @@ async fn protocol_catalogs(mcp: &Mcp<'_>, restricted: &Mcp<'_>) {
         assert!(text.starts_with("---\nname:"));
         if uri.contains("nutrition-presentation") {
             assert!(text.contains("Markdown table") && text.contains("progress bar"));
+            assert!(text.contains("#0C69E6") && text.contains("#10B47B"));
         }
     }
     let dir = mcp

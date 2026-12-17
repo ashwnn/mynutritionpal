@@ -20,7 +20,7 @@ use rmcp::{
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use crate::{Ledger, auth::scopes::Actor, error::Error};
+use crate::{Ledger, auth::scopes::Actor, branding, error::Error};
 
 /// Embedded skill files (relative path, contents).
 pub const SKILL_FILES: &[(&str, &str)] = &[
@@ -186,9 +186,15 @@ impl MyNutritionPalMcp {
 #[prompt_handler(router = self.prompt_router)]
 impl ServerHandler for MyNutritionPalMcp {
     fn get_info(&self) -> ServerConfig {
+        let base = self.ledger.config().base_url();
         let mut info = Implementation::new("mynutritionpal", env!("CARGO_PKG_VERSION"))
             .with_title("MyNutritionPal")
-            .with_description("Self-hosted nutrition tracking: food library, diary, recipes, goals, body metrics and analytics");
+            .with_description(branding::DESCRIPTION)
+            .with_icons(vec![
+                Icon::new(format!("{base}{}", branding::LOGO_PATH))
+                    .with_mime_type("image/png")
+                    .with_sizes(vec!["410x410".to_owned()]),
+            ]);
         info.website_url = Some("https://github.com/ashwnn/mynutritionpal".into());
         ServerConfig::new(
             ServerCapabilities::builder()

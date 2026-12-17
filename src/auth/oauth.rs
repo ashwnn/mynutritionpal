@@ -27,7 +27,7 @@ use super::{
     scopes::{Actor, DEFAULT_ASSISTANT_SCOPES, Scope, ScopeSet},
     verify_owner_password,
 };
-use crate::{Ledger, error::Result, service::audit};
+use crate::{Ledger, branding, error::Result, service::audit};
 
 const ACCESS_TTL_SECS: i64 = 3600;
 const REFRESH_TTL_DAYS: i64 = 90;
@@ -335,10 +335,11 @@ struct ValidRequest {
     scopes: ScopeSet,
 }
 
-fn error_page(message: &str) -> Response {
+fn error_page(issuer: &str, message: &str) -> Response {
     (
         StatusCode::BAD_REQUEST,
         Html(page(
+            issuer,
             "Authorization failed",
             &format!("<p class=\"error\">{}</p>", escape(message)),
         )),
@@ -355,7 +356,7 @@ fn redirect_error(
 ) -> Response {
     let mut url = match url::Url::parse(redirect_uri) {
         Ok(u) => u,
-        Err(_) => return error_page(description),
+        Err(_) => return error_page(issuer, description),
     };
     {
         let mut q = url.query_pairs_mut();
@@ -383,6 +384,7 @@ async fn validate(
     ledger: &Ledger,
     p: &AuthorizeParams,
 ) -> std::result::Result<ValidRequest, Response> {
+    let issuer = ledger.config().base_url();
     let row: Option<(String, String, Option<String>)> = sqlx::query_as(
         "SELECT client_name, redirect_uris, revoked_at FROM oauth_clients WHERE client_id = ?",
     )
@@ -392,24 +394,25 @@ async fn validate(
     .map_err(internal)?;
     let Some((client_name, uris, revoked)) = row else {
         return Err(error_page(
+            issuer,
             "Unknown client. The application must register before requesting access.",
         ));
     };
     if revoked.is_some() {
-        return Err(error_page("This client's access has been revoked."));
+        return Err(error_page(issuer, "This client's access has been revoked."));
     }
     let registered: Vec<String> = serde_json::from_str(&uris).unwrap_or_default();
     let redirect_uri = match &p.redirect_uri {
         Some(r) if registered.iter().any(|reg| redirect_matches(reg, r)) => r.clone(),
         Some(_) => {
             return Err(error_page(
+                issuer,
                 "The redirect URI does not match the client's registration.",
             ));
         }
         None if registered.len() == 1 => registered[0].clone(),
-        None => return Err(error_page("redirect_uri is required.")),
+        None => return Err(error_page(issuer, "redirect_uri is required.")),
     };
-    let issuer = ledger.config().base_url();
     let state = p.state.as_deref();
     if p.response_type != "code" {
         return Err(redirect_error(
@@ -473,17 +476,33 @@ fn escape(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-fn page(title: &str, body: &str) -> String {
+fn page(issuer: &str, title: &str, body: &str) -> String {
+    let logo = branding::LOGO_PATH;
+    let image_url = escape(&format!("{issuer}{logo}"));
+    let description = escape(branding::DESCRIPTION);
+    let blue = "#0C69E6";
+    let emerald = "#10B47B";
     format!(
         r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="{logo}">
+<meta name="theme-color" content="{blue}">
+<meta name="description" content="{description}">
+<meta property="og:title" content="MyNutritionPal">
+<meta property="og:description" content="{description}">
+<meta property="og:image" content="{image_url}">
 <title>{title} · MyNutritionPal</title><style>
+html{{scrollbar-gutter:stable}}
 body{{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#1d2433}}
-h1{{font-size:1.4rem}} .card{{border:1px solid #d7dce5;border-radius:10px;padding:1.25rem}}
-label.scope{{display:block;margin:.35rem 0}} small{{color:#5b6578}} .error{{color:#b42318}}
-input[type=password]{{width:100%;padding:.55rem;margin:.4rem 0 1rem;border:1px solid #b8c0cc;border-radius:6px;box-sizing:border-box}}
-button{{padding:.6rem 1.1rem;border-radius:6px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;font-size:1rem;cursor:pointer}}
+header{{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem}}
+header img{{flex-shrink:0}}
+h1{{font-size:1.4rem;text-wrap:balance;line-height:1.2}} .card{{border:1px solid #d7dce5;border-radius:10px;padding:1.25rem}}
+label.scope{{display:block;margin:.35rem 0}} input[type=checkbox]{{accent-color:{emerald}}}
+small{{color:#5b6578}} .error{{color:#b42318}}
+input[type=password]{{width:100%;padding:.55rem;margin:.4rem 0 1rem;border:1px solid #b8c0cc;border-radius:6px;box-sizing:border-box;font:inherit}}
+button{{min-height:44px;padding:.6rem 1.1rem;border-radius:6px;border:1px solid {blue};background:{blue};color:#fff;font-size:1rem;cursor:pointer}}
+:focus-visible{{outline:2px solid {blue};outline-offset:2px}}
 button.secondary{{background:#fff;color:#1d2433;border-color:#b8c0cc;margin-left:.5rem}} code{{word-break:break-all}}
-</style></head><body><h1>{title}</h1>{body}</body></html>"#
+</style></head><body><header><img src="{logo}" width="88" height="88" alt="MyNutritionPal"><h1>{title}</h1></header>{body}</body></html>"#
     )
 }
 
@@ -495,7 +514,13 @@ fn redirect_csp_source(uri: &str) -> Option<String> {
     }
 }
 
-fn consent_page(p: &AuthorizeParams, v: &ValidRequest, sig: &str, error: Option<&str>) -> Response {
+fn consent_page(
+    issuer: &str,
+    p: &AuthorizeParams,
+    v: &ValidRequest,
+    sig: &str,
+    error: Option<&str>,
+) -> Response {
     let scopes: String = v
         .scopes
         .iter()
@@ -547,10 +572,10 @@ fn consent_page(p: &AuthorizeParams, v: &ValidRequest, sig: &str, error: Option<
         [(
             header::HeaderName::from_static("content-security-policy"),
             format!(
-                "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'{redirect_source}; frame-ancestors 'none'"
+                "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'{redirect_source}; frame-ancestors 'none'"
             ),
         )],
-        Html(page("Authorize access", &body)),
+        Html(page(issuer, "Authorize access", &body)),
     )
         .into_response()
 }
@@ -577,7 +602,7 @@ async fn authorize_page(
     match validate(&ledger, &p).await {
         Ok(v) => {
             let sig = request_signature(&ledger, &p);
-            consent_page(&p, &v, &sig, None)
+            consent_page(ledger.config().base_url(), &p, &v, &sig, None)
         }
         Err(resp) => resp,
     }
@@ -658,6 +683,7 @@ async fn authorize_submit(State(ledger): State<Arc<Ledger>>, body: axum::body::B
         p.resource
     ]))
     .unwrap_or_default();
+    let issuer = ledger.config().base_url();
     if !crate::service::verify_confirmation(
         ledger.secret(),
         "oauth_authorize",
@@ -665,10 +691,10 @@ async fn authorize_submit(State(ledger): State<Arc<Ledger>>, body: axum::body::B
         &form.request_sig,
     ) {
         return error_page(
+            issuer,
             "This authorization form has expired. Start the connection again from your client.",
         );
     }
-    let issuer = ledger.config().base_url();
     if form.decision != "approve" {
         return redirect_error(
             &v.redirect_uri,
@@ -680,6 +706,7 @@ async fn authorize_submit(State(ledger): State<Arc<Ledger>>, body: axum::body::B
     }
     if too_many_attempts() {
         return consent_page(
+            issuer,
             p,
             &v,
             &form.request_sig,
@@ -690,7 +717,13 @@ async fn authorize_submit(State(ledger): State<Arc<Ledger>>, body: axum::body::B
         Ok(true) => {}
         Ok(false) => {
             tokio::time::sleep(StdDuration::from_millis(500)).await;
-            return consent_page(p, &v, &form.request_sig, Some("Incorrect owner password."));
+            return consent_page(
+                issuer,
+                p,
+                &v,
+                &form.request_sig,
+                Some("Incorrect owner password."),
+            );
         }
         Err(e) => return internal(e),
     }
@@ -700,6 +733,7 @@ async fn authorize_submit(State(ledger): State<Arc<Ledger>>, body: axum::body::B
     };
     if chosen.is_empty() {
         return consent_page(
+            issuer,
             p,
             &v,
             &form.request_sig,
@@ -729,7 +763,7 @@ async fn authorize_submit(State(ledger): State<Arc<Ledger>>, body: axum::body::B
     }
     let mut url = match url::Url::parse(&v.redirect_uri) {
         Ok(u) => u,
-        Err(_) => return error_page("invalid redirect URI"),
+        Err(_) => return error_page(issuer, "invalid redirect URI"),
     };
     {
         let mut q = url.query_pairs_mut();
@@ -1170,10 +1204,11 @@ mod tests {
             redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect".into(),
             scopes: ScopeSet::parse("read").unwrap(),
         };
-        let response = consent_page(&p, &v, "signature", None);
+        let response = consent_page("https://nutrition.example", &p, &v, "signature", None);
         let csp = response.headers()["content-security-policy"]
             .to_str()
             .unwrap();
+        assert!(csp.contains("img-src 'self';"), "{csp}");
         assert!(
             csp.contains("form-action 'self' https://chatgpt.com;"),
             "{csp}"

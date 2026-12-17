@@ -23,6 +23,7 @@ use tower_http::{limit::RequestBodyLimitLayer, trace::TraceLayer};
 use crate::{
     Ledger, api,
     auth::oauth,
+    branding::LOGO_PATH,
     error::{Error, Result},
     mcp::{self, MyNutritionPalMcp},
 };
@@ -68,6 +69,8 @@ pub fn app(ledger: Arc<Ledger>, shutdown: CancellationToken) -> Result<Router> {
     Ok(Router::new()
         .route("/", get(index))
         .route("/healthz", get(healthz))
+        .route(LOGO_PATH, get(logo))
+        .route("/favicon.ico", get(logo))
         .nest("/api/v1", api::router())
         .merge(oauth::router())
         .with_state(Arc::clone(&ledger))
@@ -105,6 +108,16 @@ async fn require_bearer(
         }
         Err(e) => e.into_response(),
     }
+}
+
+async fn logo() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        include_bytes!("../assets/logo.png").as_slice(),
+    )
 }
 
 async fn index(State(ledger): State<Arc<Ledger>>) -> impl IntoResponse {
